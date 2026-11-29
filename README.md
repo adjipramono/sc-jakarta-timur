@@ -10,6 +10,8 @@ A static admin app for SC Jakarta Timur transactions. Each menu is its own page:
 | `open.html` | Open transactions |
 | `transactions.html` | Transactions by date (`?date=YYYY-MM-DD`) |
 | `edit.html` | Edit one transaction (`?id=221&from=open`) |
+| `customers.html` | Customer list: search by name, phone or plate; sort by recent visit, name or spend |
+| `customer.html` | One customer (`?id=12`): edit name/phone, vehicles and WhatsApp opt-in, add vehicles, service history |
 | `app.js`, `app.css` | Shared code and styles used by every page |
 
 It has no server: the browser signs in with Google and reads/writes the Google Sheet

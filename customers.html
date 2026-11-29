@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Customers · Scooter Jam Admin</title>
+<meta name="theme-color" content="#1537B8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="customers">
+<header>
+  <a class="logo" href="dashboard.html">
+    <div class="badge">S<span>J</span></div>
+    <div class="wordmark">Scooter Jam<small>Service Admin</small></div>
+  </a>
+  <button class="acct" id="acct" type="button" onclick="signOut()">Sign out<small id="sheetName"></small></button>
+  <nav id="nav">
+    <a id="tabDash" href="dashboard.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Dashboard
+    </a>
+    <a id="tabNew" href="new.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New
+    </a>
+    <a id="tabOpen" href="open.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>Open
+      <span class="pill hide" id="openCount" style="padding:1px 7px;font-style:normal;font-family:var(--body)"></span>
+    </a>
+    <a id="tabList" href="transactions.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Transactions
+    </a>
+    <a id="tabCust" href="customers.html" class="on" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg>Customers
+    </a>
+  </nav>
+</header>
+
+<main>
+  <div class="authbar hide" id="authBar">
+    <span>Your Google sign-in expired.</span>
+    <button class="btn" type="button" onclick="signIn()">Sign in again</button>
+  </div>
+
+  <section id="vCustomers">
+    <div class="title">Customers</div>
+    <div class="card lperiod cbar">
+      <input class="search" id="cSearch" type="search" placeholder="Search name, phone or plate" autocomplete="off" style="margin:0">
+      <span class="mini-seg three" id="cSort" role="group" aria-label="Sort">
+        <button type="button" data-v="recent" class="on">Recent</button><button type="button" data-v="name">Name</button><button type="button" data-v="spend">Top spend</button>
+      </span>
+    </div>
+    <div class="dnote" id="cSummary"></div>
+    <div id="cList"></div>
+  </section>
+
+</main>
+
+<div id="overlay" class="overlay show" role="status" aria-live="polite">
+  <div class="wheel"><div class="spinner"></div><b>S<span>J</span></b></div>
+  <div id="overlayText">Loading…</div>
+</div>
+<div id="msg" class="hide"></div>
+<script src="app.js"></script>
+</body>
+</html>

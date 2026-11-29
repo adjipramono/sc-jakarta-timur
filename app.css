@@ -342,3 +342,39 @@
   .closex:hover { background: var(--blue-soft); }
   .notfound { text-align: center; padding: 40px 16px; }
   @media (min-width: 1024px) { #vNew > .title-row { grid-column: 1 / -1; } }
+
+  /* ---------- customers ---------- */
+  .mini-seg.three { grid-template-columns: repeat(3, auto); }
+  .cbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .cbar .search { flex: 1 1 240px; }
+  .avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--blue-soft); color: var(--blue);
+    display: grid; place-items: center; font-family: var(--display); font-style: italic; font-weight: 900; font-size: 18px; }
+  .tx.cust { border-left-color: var(--blue); }
+  .tx .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #FFF6CC; color: var(--blue-dark); margin-left: 6px; vertical-align: 1px; }
+  .cstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+  .cstats div { background: var(--bg); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+  .cstats small { display: block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .cstats b { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .vcard { border: 2px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .vcard.new { border-style: dashed; border-color: var(--yellow-dark); background: #FFFBEA; }
+  .vcard .vhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .vcard .vhead b { flex: 1; }
+  .vcard .vhead span { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .vcard .grid { gap: 10px; }
+  .vcard .grid .field { margin: 0; }
+  #ccHistory .tx { margin-bottom: 8px; box-shadow: none; border: 1px solid var(--line); border-left-width: 6px; }
+  #ccBar { margin-top: 4px; }
+  @media (max-width: 640px) {
+    nav { grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    nav a { font-size: 11px; height: 52px; border-radius: 9px; }
+    nav svg { width: 17px; height: 17px; }
+    .cstats { grid-template-columns: 1fr 1fr; }
+    .cbar .mini-seg { width: 100%; grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (min-width: 1024px) {
+    .cgrid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    #cList { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+    #cList .tx { margin-bottom: 0; }
+    #cList .card.empty { grid-column: 1 / -1; }
+    #ccBar { position: sticky; bottom: 12px; z-index: 5; }
+  }

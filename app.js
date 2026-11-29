@@ -108,13 +108,13 @@ function buildTabs(rawByName) {
       name: n, headers, rows,
       /* next n empty rows (by column A), below the header */
       free(count) {
-        const res = []; let k = 1;
-        while (res.length < count) { if (isEmpty(k)) res.push(k + 1); k++; }
+        const res = []; let k = 1; this._used = this._used || new Set();
+        while (res.length < count) { if (isEmpty(k) && !this._used.has(k + 1)) { res.push(k + 1); this._used.add(k + 1); } k++; }
         return res;
       },
       col(h) { const i = headers.indexOf(h); if (i < 0) throw new Error(`Column "${h}" not found in tab ${n}`); return i; },
       L(h) { return letter(this.col(h) + 1); },
-      nextId() { return rows.reduce((m, x) => Math.max(m, Number(x.ID) || 0), 0) + 1; },
+      nextId() { this._next = Math.max(this._next || 0, rows.reduce((m, x) => Math.max(m, Number(x.ID) || 0), 0)) + 1; return this._next; },
     };
   });
   return out;
@@ -216,6 +216,7 @@ function serviceWrites(svcTab, txId, list, writes, fmts) {
       'Price After Discount': afterF(svcTab, r) }));
     fmts.push(fmtReq(svcTab, r, 'Price', FMT.rp), fmtReq(svcTab, r, 'Discount', FMT.pct), fmtReq(svcTab, r, 'Price After Discount', FMT.rp));
   });
+  svcTab._next = id - 1;
 }
 const afterF = (svc, r) => `=${svc.L('Price')}${r}*(1-${svc.L('Discount')}${r})`;
 /* Transaction totals are formulas over its service lines */
@@ -246,6 +247,7 @@ function newVehicleWrites(veh, cust, tx, custId, nv, writes, fmts) {
     'Vehicle Type ID': Number(nv.vehicleTypeId), 'Vehicle Name': lookupF(vT + r, DB[T.vtype], 'Name'),
     'Machine Type ID': Number(nv.machineTypeId), 'Machine Name': lookupF(vM + r, DB[T.mtype], 'Name'),
     'Vehicle Color': txt(nv.color),
+    ...(nv.wa ? { 'WA Opt-in': nv.wa } : {}),
     'Last Service Date': `=LET(d, MAXIFS(${q(T.tx)}!${tD}:${tD}, ${q(T.tx)}!${tV}:${tV}, ${vId}${r}, ${q(T.tx)}!${tS}:${tS}, "Completed"), IF(d=0, "", d))`,
   }));
   fmts.push(fmtReq(veh, r, 'Last Service Date', FMT.date));
@@ -360,7 +362,7 @@ function connect() {
 /* after sign-in, go back to the page that asked for it (only our own pages are allowed) */
 function goNext() {
   const n = new URLSearchParams(location.search).get('next') || '';
-  const ok = /^(dashboard|new|open|transactions|edit)\.html(\?[\w=&%.-]*)?$/.test(n);
+  const ok = /^(dashboard|new|open|transactions|edit|customers|customer)\.html(\?[\w=&%.-]*)?$/.test(n);
   busy(true, 'Loading…');
   location.replace(ok ? n : 'dashboard.html');
 }
@@ -396,6 +398,7 @@ async function load(force) {
   if (mode === 'open') renderOpen();
   if (mode === 'dash') renderDash();
   if (mode === 'list') renderList();
+  if (mode === 'customers') renderCustomers();
 }
 
 /* ---------- loading overlay + leaving pages ---------- */
@@ -407,6 +410,7 @@ function busy(on, text) {
 function flash(msg) { try { sessionStorage.setItem('sj_flash', msg); } catch (e) {} }
 /* the edit page warns before unsaved changes are thrown away */
 function canLeave() {
+  if (mode === 'customer') return !CV || CV.saved || leaving || !custDirty() || confirm('Discard your changes to this customer?');
   if (mode !== 'edit' || !editing || editing.saved || leaving || !isDirty()) return true;
   return confirm(`Discard your changes to transaction #${editing.id}?`);
 }
@@ -419,7 +423,8 @@ document.addEventListener('click', e => {
   busy(true, a.dataset.loading || 'Loading…');
 });
 window.addEventListener('beforeunload', e => {
-  if (mode === 'edit' && editing && !editing.saved && !leaving && isDirty()) { e.preventDefault(); e.returnValue = ''; }
+  if ((mode === 'edit' && editing && !editing.saved && !leaving && isDirty()) ||
+      (mode === 'customer' && CV && !CV.saved && !leaving && custDirty())) { e.preventDefault(); e.returnValue = ''; }
 });
 /* coming back with the browser Back button: show fresh data, not the old snapshot */
 window.addEventListener('pageshow', e => { if (e.persisted) { busy(true, 'Loading…'); location.reload(); } });
@@ -659,6 +664,7 @@ function backUrl() {
   const p = new URLSearchParams(location.search), from = p.get('from'), d = p.get('d') || '';
   if (from === 'transactions') return 'transactions.html' + (/^\d{4}-\d{2}-\d{2}$/.test(d) ? '?date=' + d : '');
   if (from === 'dashboard') return 'dashboard.html';
+  if (from === 'customer' && /^\d+$/.test(p.get('c') || '')) return 'customer.html?id=' + p.get('c');
   return 'open.html';
 }
 function leaveEdit(afterSave) {
@@ -1102,8 +1108,201 @@ let dashResize;
 window.addEventListener('resize', () => { clearTimeout(dashResize); dashResize = setTimeout(renderDash, 150); });
 }
 
+/* ================= customers ================= */
+const initials = s => String(s || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+/* per customer: vehicles, completed visits, total spend (after discount), last visit, open jobs */
+function customerIndex() {
+  const svcBy = {}, vehOf = {}, stats = {}, vehLast = {};
+  DB[T.svc].rows.forEach(s => (svcBy[s['Transaction ID']] = svcBy[s['Transaction ID']] || []).push(s));
+  D.vehicles.forEach(v => (vehOf[v.customerId] = vehOf[v.customerId] || []).push(v));
+  DB[T.tx].rows.forEach(t => {
+    const v = D.vehicles.find(x => same(x.id, t['Customer Vehicle ID'])); if (!v) return;
+    const s = stats[v.customerId] = stats[v.customerId] || { visits: 0, spend: 0, last: null, open: 0 };
+    const st = String(t.Status);
+    if (st === 'Completed') {
+      s.visits++; s.spend += (svcBy[t.ID] || []).reduce((a, l) => a + lineAfter(l), 0);
+      const d = toSerial(t['Transaction Date']);
+      if (d != null) { if (s.last == null || d > s.last) s.last = d; if (vehLast[v.id] == null || d > vehLast[v.id]) vehLast[v.id] = d; }
+    } else if (st !== 'Void') s.open++;
+  });
+  const list = D.customers.map(c => Object.assign({}, c, { vehicles: vehOf[c.id] || [] }, stats[c.id] || { visits: 0, spend: 0, last: null, open: 0 }));
+  return { list, vehLast, svcBy };
+}
+
+const CS = { q: '', sort: 'recent' };
+function initCustomers() {
+  const p = new URLSearchParams(location.search);
+  CS.q = p.get('q') || ''; if (['recent', 'name', 'spend'].includes(p.get('sort'))) CS.sort = p.get('sort');
+  $('cSearch').value = CS.q;
+  segSet('cSort', CS.sort);
+  $('cSearch').addEventListener('input', () => { CS.q = $('cSearch').value; renderCustomers(); });
+  $('cSort').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; CS.sort = b.dataset.v; segSet('cSort', CS.sort); renderCustomers(); });
+}
+function renderCustomers() {
+  if (!D || !DB || !$('cList')) return;
+  const qy = CS.q.trim().toLowerCase(), qid = qy.replace(/^#/, '');
+  const by = {
+    recent: (a, b) => (b.last || 0) - (a.last || 0) || Number(b.id) - Number(a.id),
+    name: (a, b) => a.name.localeCompare(b.name, 'id'),
+    spend: (a, b) => b.spend - a.spend || (b.last || 0) - (a.last || 0),
+  };
+  const list = customerIndex().list.filter(c => !qy || String(c.id) === qid ||
+    (c.name + ' ' + c.phone + ' ' + c.vehicles.map(v => v.plate).join(' ')).toLowerCase().includes(qy)).sort(by[CS.sort]);
+  const qs = new URLSearchParams(); if (CS.q) qs.set('q', CS.q); if (CS.sort !== 'recent') qs.set('sort', CS.sort);
+  history.replaceState(null, '', 'customers.html' + (qs.toString() ? '?' + qs : ''));
+  $('cSummary').textContent = plural(D.customers.length, 'customer') + (qy ? ` · ${list.length} match${list.length === 1 ? '' : 'es'}` : '');
+  $('cList').innerHTML = list.length ? list.map(c => `<a class="tx cust" href="customer.html?id=${encodeURIComponent(c.id)}" data-loading="Opening ${esc(c.name)}…">
+      <div class="avatar">${esc(initials(c.name))}</div>
+      <div class="meta"><div class="plate">${esc(c.name) || '—'}${c.open ? `<span class="tag">${c.open} open</span>` : ''}</div>
+        <div class="who">${esc(c.phone) || 'no phone'} · ${c.vehicles.length ? c.vehicles.map(v => esc(v.plate)).join(', ') : 'no vehicle'}</div></div>
+      <div class="amt">${rp(c.spend)}<small>${plural(c.visits, 'visit')}${c.last != null ? ' · ' + fmtD(c.last, { day: 'numeric', month: 'short' }) : ''}</small></div></a>`).join('')
+    : `<div class="card empty">${qy ? 'No customer matches that search.' : 'No customers yet.'}</div>`;
+}
+
+/* ---------- one customer ---------- */
+let CV = null;
+const vehHasWA = () => DB[T.veh].headers.includes('WA Opt-in');
+function openCustomer(id) {
+  const c = D.customers.find(x => same(x.id, id));
+  if (!c) {
+    $('vCust').innerHTML = `<div class="card notfound"><h2 style="justify-content:center">Customer not found</h2>
+      <p class="note">It may have been removed, or the link is wrong.</p><a class="btn" href="customers.html">Back to customers</a></div>`;
+    return;
+  }
+  const ix = customerIndex(), me = ix.list.find(x => same(x.id, c.id));
+  const raw = DB[T.cust].rows.find(x => same(x.ID, c.id)) || {};
+  const vrow = vid => DB[T.veh].rows.find(x => same(x.ID, vid)) || {};
+  CV = { id: c.id, saved: false, created: toSerial(raw['Created Date'] || ''), stats: me,
+    vehicles: me.vehicles.map(v => ({ id: v.id, plate: v.plate, typeId: String(v.typeId), machineId: String(v.machineId), color: v.color,
+      wa: String(vrow(v.id)['WA Opt-in'] || ''), last: ix.vehLast[v.id] == null ? null : ix.vehLast[v.id] })) };
+  $('ccName').value = c.name; $('ccPhone').value = c.phone;
+  $('custTitle').textContent = c.name || 'Customer';
+  document.title = `${c.name} · Scooter Jam Admin`;
+  renderVehicles(); renderCustStats(); renderHistory(ix);
+  CV.orig = JSON.stringify(collectCustomer(true));
+  ['ccName', 'ccPhone'].forEach(k => $(k).oninput = () => { $('ccBarName').textContent = $('ccName').value || '—'; });
+  $('ccBarName').textContent = c.name || '—';
+}
+function renderCustStats() {
+  const s = CV.stats, d = n => n == null ? '—' : fmtD(n, { day: 'numeric', month: 'short', year: 'numeric' });
+  const wa = waLink(CV.stats.phone);
+  $('ccStats').innerHTML = `<div><small>Visits</small><b>${s.visits}</b></div><div><small>Total spend</small><b>${rpShort(s.spend)}</b></div>
+    <div><small>Last visit</small><b>${d(s.last)}</b></div><div><small>Customer since</small><b>${d(CV.created)}</b></div>` +
+    (wa ? `<a class="wa" style="grid-column:1/-1;justify-content:center" href="${wa}" target="_blank" rel="noopener">Chat on WhatsApp</a>` : '');
+}
+function renderHistory(ix) {
+  const vids = new Set(CV.vehicles.filter(v => v.id).map(v => String(v.id)));
+  const rows = DB[T.tx].rows.filter(t => vids.has(String(t['Customer Vehicle ID']))).map(t => {
+    const st = String(t.Status), status = st === 'Completed' || st === 'Void' ? st : 'Open';
+    const v = D.vehicles.find(x => same(x.id, t['Customer Vehicle ID'])) || {}, ls = ix.svcBy[t.ID] || [];
+    return { id: t.ID, status, date: toSerial(t['Transaction Date']), plate: v.plate || '', count: ls.length,
+      total: ls.reduce((a, l) => a + lineAfter(l), 0), items: ls.map(l => (D.allServiceTypes.find(s => same(s.id, l['Service Type ID'])) || {}).item).filter(Boolean) };
+  }).sort((a, b) => (b.date || 0) - (a.date || 0) || Number(b.id) - Number(a.id));
+  $('ccHistory').innerHTML = rows.length ? rows.map(t => `<a class="tx s-${t.status}" href="edit.html?id=${encodeURIComponent(t.id)}&from=customer&c=${encodeURIComponent(CV.id)}" data-loading="Opening #${esc(t.id)}…">
+      <div class="id">#${esc(t.id)}</div>
+      <div class="meta"><div class="plate">${t.date != null ? fmtD(t.date, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'} <span style="color:var(--muted);font-weight:500">${esc(t.plate)}</span></div>
+        <div class="who">${esc(t.items.join(', ')) || '—'}</div><div class="st"><span class="pill s-${t.status}">${t.status}</span></div></div>
+      <div class="amt">${rp(t.total)}<small>${plural(t.count, 'service')}</small></div></a>`).join('')
+    : '<div class="empty">No transactions yet.</div>';
+}
+function vehOptions(list, sel) {
+  return '<option value="">Choose…</option>' + list.map(x => `<option value="${x.id}"${same(x.id, sel) ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+}
+function renderVehicles() {
+  const wa = vehHasWA();
+  $('ccVehicles').innerHTML = CV.vehicles.length ? CV.vehicles.map((v, i) => `<div class="vcard${v.id ? '' : ' new'}" data-i="${i}">
+      <div class="vhead"><b>${v.id ? esc(v.plate) || 'Vehicle #' + v.id : 'New vehicle'}</b>
+        ${v.last != null ? `<span>last service ${fmtD(v.last, { day: 'numeric', month: 'short', year: 'numeric' })}</span>` : v.id ? '<span>no completed service yet</span>' : ''}
+        ${v.id ? '' : `<button class="x" type="button" aria-label="Remove new vehicle" onclick="removeNewVehicle(${i})">×</button>`}</div>
+      <div class="grid keep">
+        <div class="field"><label for="v${i}plate">License plate</label><input id="v${i}plate" data-f="plate" value="${esc(v.plate)}" placeholder="B 1234 ABC" autocapitalize="characters" autocomplete="off"></div>
+        <div class="field"><label for="v${i}color">Color</label><input id="v${i}color" data-f="color" value="${esc(v.color)}" autocomplete="off"></div>
+        <div class="field"><label for="v${i}type">Vehicle type</label><select id="v${i}type" data-f="typeId">${vehOptions(D.vehicleTypes, v.typeId)}</select></div>
+        <div class="field"><label for="v${i}mach">Machine</label><select id="v${i}mach" data-f="machineId">${vehOptions(D.machineTypes, v.machineId)}</select></div>
+        ${wa ? `<div class="field" style="grid-column:1/-1"><label for="v${i}wa">WhatsApp service reminders</label><select id="v${i}wa" data-f="wa">
+          <option value="">Not set</option><option value="Yes"${v.wa === 'Yes' ? ' selected' : ''}>Yes, send reminders</option><option value="No"${v.wa === 'No' ? ' selected' : ''}>No reminders</option></select></div>` : ''}
+      </div></div>`).join('')
+    : '<div class="empty">No vehicles yet.</div>';
+}
+function syncVehicles() {
+  document.querySelectorAll('#ccVehicles .vcard').forEach(card => {
+    const v = CV.vehicles[+card.dataset.i];
+    card.querySelectorAll('[data-f]').forEach(el => v[el.dataset.f] = el.value);
+  });
+}
+function addVehicleRow() {
+  syncVehicles();
+  CV.vehicles.push({ id: null, plate: '', typeId: '', machineId: '', color: '', wa: '', last: null });
+  renderVehicles();
+  const i = CV.vehicles.length - 1;
+  $('v' + i + 'plate').focus();
+}
+function removeNewVehicle(i) { syncVehicles(); CV.vehicles.splice(i, 1); renderVehicles(); }
+function collectCustomer(noCheck) {
+  syncVehicles();
+  const p = { id: CV.id, name: $('ccName').value.trim(), phone: $('ccPhone').value.trim(),
+    vehicles: CV.vehicles.map(v => ({ id: v.id, plate: String(v.plate).trim().toUpperCase(), typeId: String(v.typeId), machineId: String(v.machineId),
+      color: String(v.color).trim(), wa: v.wa || '' })) };
+  if (!noCheck) {
+    if (!p.name) throw new Error('Enter the customer name.');
+    p.vehicles.forEach((v, i) => {
+      if (!v.plate || !v.typeId || !v.machineId) throw new Error(`Fill in plate, vehicle type and machine for ${v.id ? v.plate || 'vehicle #' + v.id : 'the new vehicle'}.`);
+    });
+  }
+  return p;
+}
+function custDirty() { try { return JSON.stringify(collectCustomer(true)) !== CV.orig; } catch (e) { return true; } }
+async function updateCustomer(p) {
+  const d = await readTabs([T.cust, T.veh, T.tx]);
+  const cust = d[T.cust], veh = d[T.veh], tx = d[T.tx];
+  const c = cust.rows.find(x => same(x.ID, p.id));
+  if (!c) throw new Error('Customer #' + p.id + ' not found in the sheet');
+  const writes = [], fmts = [], hasWA = veh.headers.includes('WA Opt-in');
+  if (String(c.Name) !== p.name) writes.push(cellW(cust, c._row, 'Name', txt(p.name)));
+  if (String(c.Phone) !== p.phone) writes.push(cellW(cust, c._row, 'Phone', txt(p.phone)));
+  p.vehicles.forEach(v => {
+    if (!v.id) {
+      newVehicleWrites(veh, cust, tx, p.id, { plate: v.plate, vehicleTypeId: v.typeId, machineTypeId: v.machineId, color: v.color, wa: hasWA ? v.wa : '' }, writes, fmts);
+      return;
+    }
+    const r = veh.rows.find(x => same(x.ID, v.id));
+    if (!r) throw new Error('Vehicle #' + v.id + ' not found in the sheet');
+    if (String(r['License Plate']) !== v.plate) writes.push(cellW(veh, r._row, 'License Plate', txt(v.plate)));
+    if (!same(r['Vehicle Type ID'], v.typeId)) writes.push(cellW(veh, r._row, 'Vehicle Type ID', Number(v.typeId)));
+    if (!same(r['Machine Type ID'], v.machineId)) writes.push(cellW(veh, r._row, 'Machine Type ID', Number(v.machineId)));
+    if (String(r['Vehicle Color']) !== v.color) writes.push(cellW(veh, r._row, 'Vehicle Color', txt(v.color)));
+    if (hasWA && String(r['WA Opt-in'] || '') !== v.wa) writes.push(cellW(veh, r._row, 'WA Opt-in', v.wa));
+  });
+  if (writes.length) await api('/values:batchUpdate', { valueInputOption: 'USER_ENTERED', data: writes });
+  if (fmts.length) await api(':batchUpdate', { requests: fmts });
+  return writes.length;
+}
+async function saveCustomer() {
+  let p; try { p = collectCustomer(); } catch (e) { return toast(e.message, true); }
+  if (!custDirty()) return toast('No changes to save.');
+  const digits = s => String(s).replace(/\D/g, '').replace(/^62/, '0');
+  const dup = p.phone && D.customers.find(c => !same(c.id, p.id) && digits(c.phone) === digits(p.phone));
+  if (dup && !confirm(`${dup.name} already uses the phone number ${dup.phone}. Save anyway?`)) return;
+  $('btnSave').disabled = true; busy(true, 'Saving…');
+  try {
+    await call(updateCustomer, p);
+    CV.saved = true;
+    busy(true, 'Refreshing…');
+    await load(true);
+    openCustomer(p.id);
+    toast('Customer saved ✓');
+  } catch (e) {} finally { $('btnSave').disabled = false; busy(false); }
+}
+function leaveCustomer() {
+  if (!canLeave()) return;
+  leaving = true; busy(true, 'Loading…');
+  let fromList = false;
+  try { const u = new URL(document.referrer); fromList = u.origin === location.origin && u.pathname.endsWith('/customers.html'); } catch (e) {}
+  if (fromList && history.length > 1) history.back(); else location.href = 'customers.html';
+}
+
 /* ================= boot ================= */
-const PAGE_MODE = { dashboard: 'dash', new: 'new', edit: 'edit', open: 'open', transactions: 'list' };
+const PAGE_MODE = { dashboard: 'dash', new: 'new', edit: 'edit', open: 'open', transactions: 'list', customers: 'customers', customer: 'customer' };
 async function boot() {
   const page = document.body.dataset.page;
   initAuth();
@@ -1118,13 +1317,15 @@ async function boot() {
   try { const c = JSON.parse(sessionStorage.getItem('sj_ids') || 'null'); if (c) $('sheetName').textContent = c.title; } catch (e) {}
   if (page === 'dashboard') initDash();
   if (page === 'transactions') initList();
+  if (page === 'customers') initCustomers();
   if (page === 'new' || page === 'edit') initForm(page);
-  busy(true, page === 'edit' ? 'Opening transaction…' : 'Loading data from the sheet…');
+  busy(true, page === 'edit' ? 'Opening transaction…' : page === 'customer' ? 'Opening customer…' : 'Loading data from the sheet…');
   try {
     $('sheetName').textContent = await loadSheetIds();
     await load();
     if (page === 'new') restoreDraft();
     if (page === 'edit') await openTx(new URLSearchParams(location.search).get('id'));
+    if (page === 'customer') openCustomer(new URLSearchParams(location.search).get('id'));
     renderLinesIfForm();
   } catch (e) {
     if (!e.auth) toast(e.message || String(e), true);
