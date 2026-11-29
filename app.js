@@ -154,12 +154,14 @@ const LIVE_TABS = [T.tx, T.svc, T.cust, T.veh], REF_TABS = [T.vtype, T.mtype, T.
 async function getInitData(force) {
   let ref = null;
   if (!force) try { const c = JSON.parse(sessionStorage.getItem('sj_ref') || 'null'); if (c && c.sid === SID && Date.now() - c.at < 10 * 60e3) ref = c.raw; } catch (e) {}
-  const raw = await fetchRaw(ref ? LIVE_TABS : LIVE_TABS.concat(REF_TABS));
+  const live = LIVE_TABS.concat('Settings' in SHEET_IDS ? ['Settings'] : []);
+  const raw = await fetchRaw(ref ? live : live.concat(REF_TABS));
   if (!ref) {
     ref = {}; REF_TABS.forEach(n => ref[n] = raw[n]);
     try { sessionStorage.setItem('sj_ref', JSON.stringify({ sid: SID, at: Date.now(), raw: ref })); } catch (e) {}
   }
   DB = buildTabs(Object.assign(raw, ref));
+  const settings = readSettings(raw['Settings']);
   const customers = DB[T.cust].rows.map(c => ({ id: c.ID, name: String(c.Name), phone: String(c.Phone) }));
   const vehicles = DB[T.veh].rows.map(v => ({ id: v.ID, customerId: v['Customer ID'], plate: String(v['License Plate']),
     type: String(v['Vehicle Name']), machine: String(v['Machine Name']), color: String(v['Vehicle Color']),
@@ -175,7 +177,7 @@ async function getInitData(force) {
   const allMechanics = DB[T.mech].rows.map(m => ({ id: m.ID, name: String(m.Name), active: String(m.Status) === 'Active' }));
   const allServiceTypes = DB[T.stype].rows.map(s => ({ id: s.ID, item: String(s.Item), price: num(s['Selling Price']), active: String(s.Status) === 'Active' }));
   return {
-    customers, vehicles, open, allMechanics, allServiceTypes,
+    customers, vehicles, open, allMechanics, allServiceTypes, settings,
     vehicleTypes: DB[T.vtype].rows.map(r => ({ id: r.ID, name: String(r.Name) })),
     machineTypes: DB[T.mtype].rows.map(r => ({ id: r.ID, name: String(r.Name) })),
     mechanics: allMechanics.filter(m => m.active),
@@ -362,7 +364,7 @@ function connect() {
 /* after sign-in, go back to the page that asked for it (only our own pages are allowed) */
 function goNext() {
   const n = new URLSearchParams(location.search).get('next') || '';
-  const ok = /^(dashboard|new|open|transactions|edit|customers|customer)\.html(\?[\w=&%.-]*)?$/.test(n);
+  const ok = /^(dashboard|new|open|transactions|edit|customers|customer|invoice|settings)\.html(\?[\w=&%.-]*)?$/.test(n);
   busy(true, 'Loading…');
   location.replace(ok ? n : 'dashboard.html');
 }
@@ -371,9 +373,10 @@ function goNext() {
 function segValue(id) { const b = $(id).querySelector('button.on'); return b ? b.dataset.v : 'Open'; }
 function segSet(id, v) { $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 
-function toast(t, err) {
+function toast(t, err, link) {
   const m = $('msg'); m.textContent = t; m.classList.toggle('err', !!err); m.classList.remove('hide');
-  clearTimeout(toast.t); toast.t = setTimeout(() => m.classList.add('hide'), err ? 6000 : 3500);
+  if (link) { const a = document.createElement('a'); a.href = link.href; a.textContent = link.label; a.className = 'toastlink'; m.append(' ', a); }
+  clearTimeout(toast.t); toast.t = setTimeout(() => m.classList.add('hide'), link ? 9000 : err ? 6000 : 3500);
 }
 async function call(fn, ...args) {
   try { return await fn(...args); }
@@ -411,6 +414,7 @@ function flash(msg) { try { sessionStorage.setItem('sj_flash', msg); } catch (e)
 /* the edit page warns before unsaved changes are thrown away */
 function canLeave() {
   if (mode === 'customer') return !CV || CV.saved || leaving || !custDirty() || confirm('Discard your changes to this customer?');
+  if (mode === 'settings') return !SETV || SETV.saved || leaving || !settingsDirty() || confirm('Discard your changes to the settings?');
   if (mode !== 'edit' || !editing || editing.saved || leaving || !isDirty()) return true;
   return confirm(`Discard your changes to transaction #${editing.id}?`);
 }
@@ -424,7 +428,8 @@ document.addEventListener('click', e => {
 });
 window.addEventListener('beforeunload', e => {
   if ((mode === 'edit' && editing && !editing.saved && !leaving && isDirty()) ||
-      (mode === 'customer' && CV && !CV.saved && !leaving && custDirty())) { e.preventDefault(); e.returnValue = ''; }
+      (mode === 'customer' && CV && !CV.saved && !leaving && custDirty()) ||
+      (mode === 'settings' && SETV && !SETV.saved && !leaving && settingsDirty())) { e.preventDefault(); e.returnValue = ''; }
 });
 /* coming back with the browser Back button: show fresh data, not the old snapshot */
 window.addEventListener('pageshow', e => { if (e.persisted) { busy(true, 'Loading…'); location.reload(); } });
@@ -606,7 +611,7 @@ async function saveNew() {
     busy(true, 'Refreshing…');
     await load();
     window.scrollTo(0, 0);
-    toast('Transaction #' + id + ' saved ✓');
+    toast('Transaction #' + id + ' saved ✓', false, payload.status === 'Completed' ? { href: 'invoice.html?id=' + id, label: 'Open invoice' } : null);
   } catch (e) {} finally { $('btnSave').disabled = false; busy(false); }
 }
 function resetNew() {
@@ -655,6 +660,7 @@ async function openTx(id) {
   segSet('newStatus', t.status);
   lines = t.services.map(s => ({ ...s }));
   $('formTitle').innerHTML = `Transaction #${esc(t.id)} <span class="pill s-${t.status}" style="font-style:normal;font-family:var(--body)">${esc(t.status)}</span>`;
+  if ($('invBtn')) { $('invBtn').classList.toggle('hide', t.status !== 'Completed'); $('invBtn').href = 'invoice.html?id=' + encodeURIComponent(t.id); }
   document.title = `#${t.id} · Scooter Jam Admin`;
   cancelLineEdit();
   syncBoxes();
@@ -1301,8 +1307,317 @@ function leaveCustomer() {
   if (fromList && history.length > 1) history.back(); else location.href = 'customers.html';
 }
 
+/* ================= settings (Settings tab: Key | Value | Description) ================= */
+/* `fake: true` marks placeholders that must be replaced before invoices go to customers */
+const SETTINGS = [
+  { group: 'Shop', key: 'shop_name', label: 'Shop name', def: 'Scooter Jam' },
+  { group: 'Shop', key: 'branch', label: 'Branch', def: 'SC Jakarta Timur' },
+  { group: 'Shop', key: 'address', label: 'Address', def: 'Jl. Contoh Alamat No. 1, Jakarta Timur', fake: true, area: true },
+  { group: 'Shop', key: 'phone', label: 'Phone', def: '0812-0000-0000', fake: true },
+  { group: 'Shop', key: 'whatsapp', label: 'WhatsApp number for customers', def: '0812-0000-0000', fake: true,
+    help: 'Printed on the invoice with a clickable link, for customers who have an issue after the service.' },
+  { group: 'Shop', key: 'instagram', label: 'Instagram', def: '@scooterjamofficial' },
+  { group: 'Payment', key: 'bank_name', label: 'Bank', def: 'BCA', help: 'Leave the account number empty to hide the transfer box.' },
+  { group: 'Payment', key: 'bank_account', label: 'Account number', def: '0000000000', fake: true },
+  { group: 'Payment', key: 'bank_holder', label: 'Account holder', def: 'Scooter Jam' },
+  { group: 'Invoice', key: 'invoice_prefix', label: 'Invoice number prefix', def: 'INV/SJ-JT',
+    help: 'Invoice number = prefix / year / month / transaction ID.' },
+  { group: 'Invoice', key: 'invoice_language', label: 'Invoice language', def: 'id', options: [['id', 'Bahasa Indonesia'], ['en', 'English']] },
+  { group: 'Invoice', key: 'invoice_note', label: 'Thank-you note', area: true,
+    def: 'Terima kasih telah mempercayakan perawatan Vespa Anda kepada Scooter Jam.' },
+  { group: 'Invoice', key: 'invoice_contact', label: 'Help line (printed before the WhatsApp number)', area: true,
+    def: 'Ada kendala setelah servis? Hubungi kami via WhatsApp' },
+];
+function readSettings(raw) {
+  const s = {}, stored = {};
+  (raw || []).slice(1).forEach(r => { if (r && r[0] !== undefined && r[0] !== '') stored[String(r[0]).trim()] = r[1] == null ? '' : String(r[1]); });
+  SETTINGS.forEach(d => s[d.key] = d.key in stored ? stored[d.key] : d.def);
+  s._stored = stored;
+  return s;
+}
+const placeholdersLeft = S => SETTINGS.filter(d => d.fake && (S[d.key] || '').trim() === d.def);
+function invoiceNo(S, id, serial) {
+  const d = serial == null ? new Date() : sDate(serial);
+  const prefix = (S.invoice_prefix || 'INV').replace(/\/+$/, '');
+  return `${prefix}/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(id).padStart(4, '0')}`;
+}
+
+let SETV = null;
+function openSettings() {
+  const S = D.settings, groups = [...new Set(SETTINGS.map(d => d.group))];
+  $('setForm').innerHTML = groups.map(g => `<div class="card${g === 'Invoice' ? ' wide' : ''}"><h2>${g}</h2>` + SETTINGS.filter(d => d.group === g).map(d => {
+    const id = 'set_' + d.key, v = S[d.key] == null ? '' : S[d.key];
+    const badge = d.fake && v.trim() === d.def ? '<span class="phbadge">placeholder</span>' : '';
+    const input = d.options
+      ? `<select id="${id}">${d.options.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+      : d.area ? `<textarea id="${id}" rows="2">${esc(v)}</textarea>`
+      : `<input id="${id}" value="${esc(v)}" autocomplete="off"${/phone|whatsapp|account/.test(d.key) ? ' inputmode="tel"' : ''}>`;
+    return `<div class="field"><label for="${id}">${esc(d.label)}${badge}</label>${input}${d.help ? `<div class="help">${esc(d.help)}</div>` : ''}</div>`;
+  }).join('') + '</div>').join('');
+  SETV = { saved: false, orig: JSON.stringify(collectSettings()) };
+  const ex = () => { $('setExample').textContent = invoiceNo({ invoice_prefix: $('set_invoice_prefix').value }, 13, todayS()); };
+  $('set_invoice_prefix').addEventListener('input', ex); ex();
+  if (!('Settings' in SHEET_IDS)) toast('The Settings tab will be added to your sheet when you save.');
+}
+function collectSettings() { const o = {}; SETTINGS.forEach(d => o[d.key] = ($('set_' + d.key).value || '').trim()); return o; }
+function settingsDirty() { try { return JSON.stringify(collectSettings()) !== SETV.orig; } catch (e) { return false; } }
+async function writeSettings(vals) {
+  await loadSheetIds(true);
+  if (!('Settings' in SHEET_IDS)) {
+    await api(':batchUpdate', { requests: [{ addSheet: { properties: { title: 'Settings', gridProperties: { rowCount: 50, columnCount: 3, frozenRowCount: 1 } } } }] });
+    await loadSheetIds(true);
+  }
+  const raw = (await fetchRaw(['Settings']))['Settings'] || [];
+  const known = new Set(SETTINGS.map(d => d.key));
+  const extra = raw.slice(1).filter(r => r && r[0] && !known.has(String(r[0]).trim())).map(r => [r[0], txt(r[1] == null ? '' : r[1]), r[2] || '']);
+  const rows = [['Key', 'Value', 'Description'], ...SETTINGS.map(d => [d.key, txt(vals[d.key]), d.label]), ...extra];
+  while (rows.length < raw.length) rows.push(['', '', '']);   // clear leftovers below
+  await api('/values:batchUpdate', { valueInputOption: 'USER_ENTERED', data: [{ range: `${q('Settings')}!A1:C${rows.length}`, values: rows }] });
+}
+async function saveSettings() {
+  const vals = collectSettings();
+  if (!vals.shop_name) return toast('Enter the shop name.', true);
+  if (!settingsDirty()) return toast('No changes to save.');
+  $('btnSave').disabled = true; busy(true, 'Saving settings…');
+  try {
+    await call(writeSettings, vals);
+    SETV.saved = true;
+    busy(true, 'Refreshing…');
+    await load();
+    openSettings();
+    toast('Settings saved ✓');
+  } catch (e) {} finally { $('btnSave').disabled = false; busy(false); }
+}
+
+/* ================= invoice ================= */
+const INV_LABELS = {
+  id: { invoice: 'INVOICE', no: 'No.', date: 'Tanggal', billTo: 'Pelanggan', vehicle: 'Kendaraan', item: 'Item / Jasa', price: 'Harga',
+    disc: 'Disk.', amount: 'Jumlah', subtotal: 'Subtotal', discount: 'Diskon', total: 'TOTAL', pay: 'Pembayaran via transfer', holder: 'a.n.',
+    status: 'Status: Selesai', page: 'Halaman', of: 'dari', locale: 'id-ID', cont: 'lanjutan' },
+  en: { invoice: 'INVOICE', no: 'No.', date: 'Date', billTo: 'Billed to', vehicle: 'Vehicle', item: 'Item / Service', price: 'Price',
+    disc: 'Disc.', amount: 'Amount', subtotal: 'Subtotal', discount: 'Discount', total: 'TOTAL', pay: 'Pay by bank transfer', holder: 'name:',
+    status: 'Status: Completed', page: 'Page', of: 'of', locale: 'en-GB', cont: 'continued' },
+};
+function invoiceData(id) {
+  const t = DB[T.tx].rows.find(x => same(x.ID, id));
+  if (!t) return null;
+  const st = String(t.Status), status = st === 'Completed' || st === 'Void' ? st : 'Open';
+  const v = D.vehicles.find(x => same(x.id, t['Customer Vehicle ID'])) || {};
+  const c = D.customers.find(x => same(x.id, v.customerId)) || {};
+  const nameOf = (arr, k) => (arr.find(x => same(x.id, k)) || {}).name || '';
+  const lines = DB[T.svc].rows.filter(s => same(s['Transaction ID'], id)).map(s => ({
+    item: (D.allServiceTypes.find(x => same(x.id, s['Service Type ID'])) || {}).item || '(unknown item)',
+    price: num(s.Price), disc: lineDisc(s), amount: lineAfter(s) }));
+  const date = toSerial(t['Transaction Date']);
+  const subtotal = lines.reduce((a, l) => a + l.price, 0), total = lines.reduce((a, l) => a + l.amount, 0);
+  return { id: t.ID, status, date, number: invoiceNo(D.settings, t.ID, date), lines, subtotal, total, discount: subtotal - total,
+    customer: { name: c.name || '', phone: c.phone || '' },
+    vehicle: { plate: v.plate || '', type: v.type || nameOf(D.vehicleTypes, v.typeId), machine: v.machine || nameOf(D.machineTypes, v.machineId), color: v.color || '' } };
+}
+const invFileName = inv => 'Invoice ' + inv.number.replace(/[\/\\:*?"<>|]+/g, '-') + '.pdf';
+
+/* draws the A5 invoice with jsPDF; returns the jsPDF document */
+function buildInvoicePdf(inv, S) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a5', compress: true });
+  const fonts = window.SJ_FONTS || [];
+  fonts.forEach(f => { doc.addFileToVFS(f.file, f.data); doc.addFont(f.file, f.family, f.style); });
+  const font = (fam, st) => fonts.length ? doc.setFont(fam, st) : doc.setFont('helvetica', /bold|semi/.test(st) ? 'bold' : 'normal');
+  const L = INV_LABELS[S.invoice_language === 'en' ? 'en' : 'id'];
+  const BLUE = [21, 55, 184], BLUE_D = [12, 37, 128], YEL = [255, 212, 0], INK = [14, 26, 69], MUTED = [90, 100, 135],
+    LINE = [217, 224, 243], SOFT = [242, 245, 252], PALE = [201, 211, 246], GREEN = [14, 107, 58];
+  const W = 148, H = 210, M = 10, R = W - M;
+  const money = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
+  const dateTxt = inv.date == null ? '' : sDate(inv.date).toLocaleDateString(L.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const color = c => doc.setTextColor(c[0], c[1], c[2]);
+  const shop = (S.shop_name || 'Scooter Jam').toUpperCase();
+
+  /* --- big header on page 1 --- */
+  doc.setFillColor(...BLUE); doc.rect(0, 0, W, 38, 'F');
+  doc.setFillColor(...YEL); doc.rect(0, 38, W, 1.6, 'F');
+  doc.setFillColor(...BLUE_D); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.6); doc.circle(M + 7, 13, 7, 'FD');
+  font('BarlowCondensed', 'bolditalic'); doc.setFontSize(13);
+  const sw = doc.getTextWidth('S'), jw = doc.getTextWidth('J'), bx = M + 7 - (sw + jw) / 2;
+  color([255, 255, 255]); doc.text('S', bx, 15.3); color(YEL); doc.text('J', bx + sw, 15.3);
+  color([255, 255, 255]); doc.setFontSize(19); doc.text(shop, M + 17, 13.2);
+  font('Barlow', 'semibold'); doc.setFontSize(7); color(YEL);
+  doc.text((S.branch || '').toUpperCase(), M + 17, 17.6, { charSpace: 0.35 });
+  font('Barlow', 'normal'); doc.setFontSize(6.8); color(PALE);
+  let hy = 24;
+  doc.splitTextToSize(S.address || '', 74).slice(0, 2).forEach(l => { doc.text(l, M, hy); hy += 3.2; });
+  const contact = [S.phone && 'Telp ' + S.phone, S.whatsapp && 'WA ' + S.whatsapp, S.instagram].filter(Boolean).join('  ·  ');
+  if (contact) doc.text(contact, M, hy);
+  font('BarlowCondensed', 'bolditalic'); doc.setFontSize(24); color(YEL); doc.text(L.invoice, R, 14, { align: 'right' });
+  font('Barlow', 'semibold'); doc.setFontSize(7.5); color([255, 255, 255]); doc.text(inv.number, R, 20, { align: 'right' });
+  font('Barlow', 'normal'); doc.setFontSize(7); color(PALE);
+  doc.text(`${L.date}: ${dateTxt}`, R, 24.5, { align: 'right' });
+  doc.text(L.status, R, 28.5, { align: 'right' });
+
+  /* --- customer + vehicle boxes --- */
+  let y = 45;
+  const bw = (W - 2 * M - 4) / 2;
+  const box = (x, title, main, subs) => {
+    doc.setFillColor(...SOFT); doc.roundedRect(x, y, bw, 21, 2, 2, 'F');
+    font('Barlow', 'semibold'); doc.setFontSize(6.3); color(MUTED); doc.text(title.toUpperCase(), x + 3.5, y + 4.8, { charSpace: 0.3 });
+    font('Barlow', 'bold'); doc.setFontSize(9.5); color(INK); doc.text(doc.splitTextToSize(main || '—', bw - 7)[0], x + 3.5, y + 10);
+    font('Barlow', 'normal'); doc.setFontSize(7.4); color(MUTED);
+    subs.filter(Boolean).slice(0, 2).forEach((s, i) => doc.text(doc.splitTextToSize(s, bw - 7)[0], x + 3.5, y + 14.3 + i * 3.5));
+  };
+  box(M, L.billTo, inv.customer.name, [inv.customer.phone]);
+  box(M + bw + 4, L.vehicle, inv.vehicle.plate, [[inv.vehicle.type, inv.vehicle.machine].filter(Boolean).join(' · '), inv.vehicle.color]);
+  y += 27;
+
+  /* --- item table (continues on new pages if long) --- */
+  const cx = { no: M + 2.5, item: M + 9, price: M + 92, disc: M + 105, amt: R - 2.5 };
+  const tableHead = () => {
+    doc.setFillColor(...BLUE); doc.roundedRect(M, y, W - 2 * M, 7, 1.5, 1.5, 'F');
+    font('Barlow', 'semibold'); doc.setFontSize(7); color([255, 255, 255]);
+    doc.text('No', cx.no, y + 4.6); doc.text(L.item, cx.item, y + 4.6);
+    doc.text(L.price, cx.price, y + 4.6, { align: 'right' }); doc.text(L.disc, cx.disc, y + 4.6, { align: 'right' });
+    doc.text(L.amount, cx.amt, y + 4.6, { align: 'right' });
+    y += 7;
+  };
+  const newPage = () => {
+    doc.addPage('a5');
+    doc.setFillColor(...BLUE); doc.rect(0, 0, W, 14, 'F'); doc.setFillColor(...YEL); doc.rect(0, 14, W, 1, 'F');
+    font('BarlowCondensed', 'bolditalic'); doc.setFontSize(13); color([255, 255, 255]); doc.text(shop, M, 9.4);
+    font('Barlow', 'semibold'); doc.setFontSize(7); color(YEL); doc.text(`${inv.number} (${L.cont})`, R, 9, { align: 'right' });
+    y = 21; tableHead();
+  };
+  tableHead();
+  const BOTTOM = H - 30;
+  inv.lines.forEach((l, i) => {
+    font('Barlow', 'normal'); doc.setFontSize(8);
+    const wrap = doc.splitTextToSize(l.item, 60), rh = Math.max(7, wrap.length * 3.6 + 3.4);
+    if (y + rh > BOTTOM) newPage();
+    if (i % 2) { doc.setFillColor(...SOFT); doc.rect(M, y, W - 2 * M, rh, 'F'); }
+    font('Barlow', 'normal'); doc.setFontSize(8); color(MUTED); doc.text(String(i + 1), cx.no, y + 4.6);
+    color(INK); doc.text(wrap, cx.item, y + 4.6);
+    doc.text(money(l.price), cx.price, y + 4.6, { align: 'right' });
+    color(l.disc ? GREEN : MUTED); doc.text(l.disc ? Math.round(l.disc * 1000) / 10 + '%' : '–', cx.disc, y + 4.6, { align: 'right' });
+    font('Barlow', 'semibold'); color(INK); doc.text(money(l.amount), cx.amt, y + 4.6, { align: 'right' });
+    y += rh;
+  });
+  doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, y, R, y);
+
+  /* --- totals + payment box --- */
+  const hasBank = (S.bank_account || '').trim() !== '';
+  let tEnd = y;
+  if (y + 30 > BOTTOM) { newPage(); tEnd = y; }
+  y += 5;
+  const tx = R - 58;
+  font('Barlow', 'normal'); doc.setFontSize(8); color(MUTED);
+  doc.text(L.subtotal, tx, y); color(INK); doc.text(money(inv.subtotal), R, y, { align: 'right' });
+  if (inv.discount > 0.5) {
+    y += 4.6; color(MUTED); doc.text(L.discount, tx, y); color(GREEN); doc.text('-' + money(inv.discount), R, y, { align: 'right' });
+  }
+  y += 3;
+  doc.setFillColor(...BLUE); doc.roundedRect(tx - 3, y, R - tx + 3, 11, 2, 2, 'F');
+  font('BarlowCondensed', 'bolditalic'); doc.setFontSize(11); color([255, 255, 255]); doc.text(L.total, tx, y + 7.2);
+  doc.setFontSize(16); color(YEL); doc.text(money(inv.total), R - 3, y + 7.6, { align: 'right' });
+  if (hasBank) {
+    const by = tEnd + 4;
+    doc.setDrawColor(...LINE); doc.setLineWidth(0.4); doc.roundedRect(M, by, 62, 17, 2, 2, 'S');
+    font('Barlow', 'semibold'); doc.setFontSize(6.3); color(MUTED); doc.text(L.pay.toUpperCase(), M + 3.5, by + 4.6, { charSpace: 0.3 });
+    font('Barlow', 'bold'); doc.setFontSize(9); color(INK); doc.text(`${S.bank_name || ''} ${S.bank_account}`.trim(), M + 3.5, by + 9.8);
+    font('Barlow', 'normal'); doc.setFontSize(7.4); color(MUTED); if (S.bank_holder) doc.text(`${L.holder} ${S.bank_holder}`, M + 3.5, by + 14);
+  }
+
+  /* --- footer on every page: thanks, WhatsApp help line (clickable), page x of y --- */
+  const pages = doc.getNumberOfPages(), wa = waLink(S.whatsapp);
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p);
+    const fy = H - 22;
+    doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, fy, R, fy);
+    if (p === pages) {
+      font('Barlow', 'normal'); doc.setFontSize(7.2); color(MUTED);
+      doc.text(doc.splitTextToSize(S.invoice_note || '', W - 2 * M).slice(0, 2), W / 2, fy + 4.6, { align: 'center' });
+      const help = (S.invoice_contact || '').trim(), num = S.whatsapp || '';
+      if (help || num) {
+        font('Barlow', 'semibold'); doc.setFontSize(7.8);
+        const a = help ? help + ' ' : '', aw = doc.getTextWidth(a), nw = doc.getTextWidth(num), sx = W / 2 - (aw + nw) / 2;
+        color(INK); doc.text(a, sx, fy + 12);
+        color(BLUE); doc.text(num, sx + aw, fy + 12);
+        if (wa) doc.link(sx + aw, fy + 12 - 3, nw, 4, { url: wa });
+        doc.setDrawColor(...BLUE); doc.setLineWidth(0.2); doc.line(sx + aw, fy + 12.6, sx + aw + nw, fy + 12.6);
+      }
+    }
+    font('Barlow', 'normal'); doc.setFontSize(6.3); color(MUTED);
+    doc.text(S.instagram || '', M, H - 5);
+    doc.text(`${L.page} ${p} ${L.of} ${pages}`, R, H - 5, { align: 'right' });
+  }
+  doc.setProperties({ title: `${L.invoice} ${inv.number}`, subject: `${S.shop_name} ${S.branch}`, author: S.shop_name, creator: 'Scooter Jam Admin' });
+  return doc;
+}
+
+let INV = null;
+function openInvoice(id) {
+  const inv = invoiceData(id), S = D.settings;
+  if (!inv) {
+    $('vInv').innerHTML = `<div class="card notfound"><h2 style="justify-content:center">Transaction #${esc(id)} not found</h2>
+      <a class="btn" href="transactions.html">Back to transactions</a></div>`;
+    return;
+  }
+  $('invTitle').textContent = 'Invoice #' + inv.id;
+  document.title = `Invoice #${inv.id} · Scooter Jam Admin`;
+  $('btnEditTx').href = 'edit.html?id=' + encodeURIComponent(inv.id);
+  if (inv.status !== 'Completed') {
+    $('invActions').classList.add('hide');
+    $('invWarn').innerHTML = `Invoices are made for <b>Completed</b> transactions. Transaction #${esc(inv.id)} is <b>${esc(inv.status)}</b>. <a href="edit.html?id=${encodeURIComponent(inv.id)}">Open the transaction</a> to complete it first.`;
+    $('invWarn').classList.remove('hide');
+    return;
+  }
+  if (!window.jspdf) { toast('The PDF tool did not load. Check the connection and reload the page.', true); return; }
+  const left = placeholdersLeft(S);
+  if (left.length) {
+    $('invWarn').innerHTML = `Still using placeholder shop details (${left.map(d => esc(d.label)).join(', ')}). <a href="settings.html">Update them in Settings</a> before sending invoices to customers.`;
+    $('invWarn').classList.remove('hide');
+  }
+  INV = { inv, doc: buildInvoicePdf(inv, S) };
+  INV.blob = INV.doc.output('blob');
+  INV.file = new File([INV.blob], invFileName(inv), { type: 'application/pdf' });
+  const wa = waLink(inv.customer.phone);
+  const msg = S.invoice_language === 'en'
+    ? `Hi ${inv.customer.name}, here is your ${S.shop_name} service invoice ${inv.number} (${inv.vehicle.plate}). Total: ${rp(inv.total)}. Thank you!`
+    : `Halo ${inv.customer.name}, berikut invoice servis ${S.shop_name} ${inv.number} (${inv.vehicle.plate}). Total: ${rp(inv.total)}. Terima kasih!`;
+  $('btnWa').classList.toggle('hide', !wa);
+  if (wa) $('btnWa').href = wa + '?text=' + encodeURIComponent(msg);
+  INV.msg = msg;
+  const canShareFile = !!(navigator.canShare && navigator.canShare({ files: [INV.file] }));
+  $('btnShare').classList.toggle('hide', !canShareFile);
+  /* laptop browsers show the real PDF; phones get a matching HTML preview */
+  if (navigator.pdfViewerEnabled && innerWidth >= 700) {
+    INV.url = URL.createObjectURL(INV.blob);
+    $('invPreview').innerHTML = `<iframe title="Invoice preview" src="${INV.url}#view=FitH"></iframe>`;
+  } else $('invPreview').innerHTML = invoiceHtml(inv, S);
+}
+function invoiceHtml(inv, S) {
+  const L = INV_LABELS[S.invoice_language === 'en' ? 'en' : 'id'];
+  const d = inv.date == null ? '' : sDate(inv.date).toLocaleDateString(L.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return `<div class="paper"><div class="ph"><div><b>${esc(S.shop_name)}</b><small>${esc(S.branch)}</small></div>
+      <div class="r"><b>${L.invoice}</b><small>${esc(inv.number)}<br>${esc(d)}</small></div></div>
+    <div class="pb"><div class="two"><div><small>${L.billTo}</small><b>${esc(inv.customer.name) || '—'}</b><br>${esc(inv.customer.phone)}</div>
+      <div><small>${L.vehicle}</small><b>${esc(inv.vehicle.plate) || '—'}</b><br>${esc([inv.vehicle.type, inv.vehicle.machine].filter(Boolean).join(' · '))}</div></div>
+    ${inv.lines.map(l => `<div class="row"><span>${esc(l.item)}</span><span>${l.disc ? `<s>${rp(l.price)}</s>` : ''}<b>${rp(l.amount)}</b></span></div>`).join('')}
+    <div class="tot"><span>${L.total}</span><b>${rp(inv.total)}</b></div></div>
+    <div class="foot">${esc(S.invoice_contact)} <b>${esc(S.whatsapp)}</b></div></div>`;
+}
+function downloadInvoice() { if (INV) { INV.doc.save(invFileName(INV.inv)); toast('PDF downloaded: ' + invFileName(INV.inv)); } }
+async function shareInvoice() {
+  if (!INV) return;
+  try { await navigator.share({ files: [INV.file], title: INV.inv.number, text: INV.msg }); }
+  catch (e) { if (e && e.name !== 'AbortError') { toast('Sharing did not work here, so the PDF was downloaded instead.', true); downloadInvoice(); } }
+}
+function leaveInvoice() {
+  leaving = true; busy(true, 'Loading…');
+  let back = false;
+  try { back = new URL(document.referrer).origin === location.origin; } catch (e) {}
+  if (back && history.length > 1) history.back();
+  else location.href = INV ? 'edit.html?id=' + encodeURIComponent(INV.inv.id) : 'transactions.html';
+}
+
 /* ================= boot ================= */
-const PAGE_MODE = { dashboard: 'dash', new: 'new', edit: 'edit', open: 'open', transactions: 'list', customers: 'customers', customer: 'customer' };
+const PAGE_MODE = { dashboard: 'dash', new: 'new', edit: 'edit', open: 'open', transactions: 'list', customers: 'customers', customer: 'customer', invoice: 'invoice', settings: 'settings' };
 async function boot() {
   const page = document.body.dataset.page;
   initAuth();
@@ -1319,13 +1634,15 @@ async function boot() {
   if (page === 'transactions') initList();
   if (page === 'customers') initCustomers();
   if (page === 'new' || page === 'edit') initForm(page);
-  busy(true, page === 'edit' ? 'Opening transaction…' : page === 'customer' ? 'Opening customer…' : 'Loading data from the sheet…');
+  busy(true, page === 'edit' ? 'Opening transaction…' : page === 'customer' ? 'Opening customer…' : page === 'invoice' ? 'Preparing invoice…' : 'Loading data from the sheet…');
   try {
-    $('sheetName').textContent = await loadSheetIds();
+    $('sheetName').textContent = await loadSheetIds(page === 'invoice' || page === 'settings');
     await load();
     if (page === 'new') restoreDraft();
     if (page === 'edit') await openTx(new URLSearchParams(location.search).get('id'));
     if (page === 'customer') openCustomer(new URLSearchParams(location.search).get('id'));
+    if (page === 'invoice') openInvoice(new URLSearchParams(location.search).get('id'));
+    if (page === 'settings') openSettings();
     renderLinesIfForm();
   } catch (e) {
     if (!e.auth) toast(e.message || String(e), true);

@@ -12,6 +12,9 @@ A static admin app for SC Jakarta Timur transactions. Each menu is its own page:
 | `edit.html` | Edit one transaction (`?id=221&from=open`) |
 | `customers.html` | Customer list: search by name, phone or plate; sort by recent visit, name or spend |
 | `customer.html` | One customer (`?id=12`): edit name/phone, vehicles and WhatsApp opt-in, add vehicles, service history |
+| `invoice.html` | Invoice PDF for a Completed transaction (`?id=13`): preview, Download PDF, Share PDF (phones), WhatsApp customer |
+| `settings.html` | Shop details for invoices (gear icon in the header), stored in the sheet's **Settings** tab |
+| `vendor/` | jsPDF (MIT) and Barlow fonts (SIL OFL) used to make invoice PDFs in the browser. Upload this folder too |
 | `app.js`, `app.css` | Shared code and styles used by every page |
 
 It has no server: the browser signs in with Google and reads/writes the Google Sheet
@@ -56,6 +59,7 @@ Open `app.js`, find `const CLIENT_ID = '...'` and paste yours.
 
 ## Notes
 - Columns are matched by **header name**. Columns can be moved, but keep header text unchanged.
+- Invoices: A5 PDF made in the browser, number = prefix / year / month / transaction ID (e.g. INV/SJ-JT/2026/11/0013). Shop name, address, phone, WhatsApp, Instagram, bank account, notes and language (Indonesian/English) come from **Settings**. The **Settings** tab (Key | Value | Description) is created automatically the first time settings are saved.
 - Tabs required: Transaction, Service, Customer, Customer Vehicle, Vehicle Type, Machine Type, Mechanic, Service Type.
 - Discounts are per service line: Service tab columns **Discount** (fraction, shown as %) and **Price After Discount** (formula). Transaction totals are formulas over its lines.
 - Transactions, services, customers and vehicles are read fresh on every page. Lookup tabs (types, mechanics, service list) are cached for 10 minutes per browser tab; **Refresh** reloads everything.
