@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Edit transaction · Scooter Jam Admin</title>
+<meta name="theme-color" content="#1537B8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="edit">
+<header>
+  <a class="logo" href="dashboard.html">
+    <div class="badge">S<span>J</span></div>
+    <div class="wordmark">Scooter Jam<small>Service Admin</small></div>
+  </a>
+  <button class="acct" id="acct" type="button" onclick="signOut()">Sign out<small id="sheetName"></small></button>
+  <nav id="nav">
+    <a id="tabDash" href="dashboard.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Dashboard
+    </a>
+    <a id="tabNew" href="new.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New
+    </a>
+    <a id="tabOpen" href="open.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>Open
+      <span class="pill hide" id="openCount" style="padding:1px 7px;font-style:normal;font-family:var(--body)"></span>
+    </a>
+    <a id="tabList" href="transactions.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Transactions
+    </a>
+  </nav>
+</header>
+
+<main>
+  <div class="authbar hide" id="authBar">
+    <span>Your Google sign-in expired.</span>
+    <button class="btn" type="button" onclick="signIn()">Sign in again</button>
+  </div>
+
+  <section id="vNew">
+    <div class="title-row"><div class="title" id="formTitle">Transaction</div><button class="closex" type="button" aria-label="Close" title="Close" onclick="leaveEdit()">✕</button></div>
+
+    <div class="card">
+      <h2><span class="num">1</span>Customer</h2>
+      <div id="custPickBox" class="field">
+        <label for="custSearch">Search name or phone</label>
+        <input id="custSearch" list="custList" placeholder="e.g. Adji or 0813…" onchange="pickCustomer()" autocomplete="off">
+      </div>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="custNew" onchange="toggleNewCust()"> New customer</label>
+        <label class="toggle hide" id="custEditWrap"><input type="checkbox" id="custEdit" onchange="toggleCustEdit()"> Edit customer details</label>
+      </div>
+      <div id="custNewBox" class="grid hide" style="margin-top:12px">
+        <div class="field"><label for="cName">Name</label><input id="cName" autocomplete="off"></div>
+        <div class="field"><label for="cPhone">Phone</label><input id="cPhone" type="tel" inputmode="tel" placeholder="08…" autocomplete="off"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">2</span>Vehicle</h2>
+      <div id="vehPickBox" class="field">
+        <label for="vehSel">Vehicle</label>
+        <select id="vehSel" onchange="toggleNewVeh()"><option value="">Pick a customer first</option></select>
+      </div>
+      <label class="toggle hide" id="vehEditWrap"><input type="checkbox" id="vehEdit" onchange="toggleVehEdit()"> Edit vehicle details</label>
+      <div id="vehNewBox" class="hide" style="margin-top:12px">
+        <div class="field"><label for="vPlate">License plate</label><input id="vPlate" placeholder="B 1234 ABC" autocapitalize="characters" autocomplete="off"></div>
+        <div class="grid keep">
+          <div class="field"><label for="vType">Vehicle type</label><select id="vType"></select></div>
+          <div class="field"><label for="mType">Machine</label><select id="mType"></select></div>
+        </div>
+        <div class="field" style="margin-top:12px"><label for="vColor">Color</label><input id="vColor" autocomplete="off"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">3</span>Details</h2>
+      <div class="field"><label for="txDate">Date</label><input type="date" id="txDate"></div>
+      <label>Status</label>
+      <div class="status-seg three" id="newStatus">
+        <button type="button" data-v="Open" class="on">Open</button>
+        <button type="button" data-v="Completed">Completed</button>
+        <button type="button" data-v="Void" id="voidBtn">Void</button>
+      </div>
+    </div>
+
+    <div id="slotNew">
+  <div id="svcCard" class="card">
+    <h2><span class="num" id="svcNum">4</span>Services</h2>
+    <div class="adder">
+      <div class="field svc"><label for="svcInput">Service / part</label>
+        <input id="svcInput" list="svcList" placeholder="Type to search…" onchange="pickSvc()" autocomplete="off"></div>
+      <div class="field"><label for="svcPrice">Price (Rp)</label><input id="svcPrice" type="number" inputmode="numeric" min="0" step="1000"></div>
+      <div class="field"><label for="svcDisc">Disc %</label><input id="svcDisc" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="0"></div>
+      <div class="field mech-f"><label for="mechSel">Mechanic</label><select id="mechSel"></select></div>
+      <div class="add addrow">
+        <button class="btn ghost hide" type="button" id="btnCancelLine" onclick="cancelLineEdit()">Cancel</button>
+        <button class="btn yellow" type="button" id="btnAdd" onclick="addLine()">+ Add service</button>
+      </div>
+    </div>
+    <div class="lines" id="lines"></div>
+    <div class="summary one">
+      <div class="total-box"><span class="sub" id="subLine"></span><span class="big" id="bigTotal">Rp0</span></div>
+    </div>
+  </div>
+
+  <div class="actionbar" id="actionbar">
+    <div class="inner">
+      <button class="btn ghost" id="btnBack" type="button" aria-label="Back" onclick="leaveEdit()">‹</button>
+      <div class="sum"><small id="barLabel">Total</small><b id="barTotal">Rp0</b></div>
+      <button class="btn" id="btnSave" type="button" onclick="mode === 'edit' ? saveEdit() : saveNew()">Save changes</button>
+    </div>
+  </div>
+    </div>
+  </section>
+
+</main>
+
+<div id="modal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet">
+    <h2 id="mTitle">Confirm changes</h2>
+    <div id="mBody"></div>
+    <div class="mbtns">
+      <button class="btn ghost" type="button" id="mNo">Cancel</button>
+      <button class="btn" type="button" id="mYes">Save changes</button>
+    </div>
+  </div>
+</div>
+<datalist id="custList"></datalist>
+<datalist id="svcList"></datalist>
+<div id="overlay" class="overlay show" role="status" aria-live="polite">
+  <div class="wheel"><div class="spinner"></div><b>S<span>J</span></b></div>
+  <div id="overlayText">Loading…</div>
+</div>
+<div id="msg" class="hide"></div>
+<script src="app.js"></script>
+</body>
+</html>
