@@ -131,7 +131,7 @@
   .tx { display: flex; gap: 12px; align-items: center; background: #fff; border-radius: var(--radius); padding: 14px; margin-bottom: 10px; cursor: pointer;
         box-shadow: 0 1px 0 var(--line), 0 6px 18px rgba(21,55,184,.06); border-left: 6px solid var(--yellow); }
   .tx:active { background: var(--blue-soft); }
-  .tx .id { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 22px; color: var(--blue); min-width: 44px; }
+  .tx .id { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 22px; color: var(--blue); min-width: 58px; }
   .tx .meta { flex: 1; min-width: 0; }
   .tx .plate { font-weight: 700; }
   .tx .who { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -241,6 +241,45 @@
     .status-seg.four button { font-size: 14px; }
   }
 
+  /* ---------- transactions list + editor ---------- */
+  .status-seg.three { grid-template-columns: repeat(3, 1fr); }
+  .toggles { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .ldate-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .ldate-wrap input { max-width: 240px; text-align: center; font-weight: 700; }
+  .ldate-wrap .linkbtn { padding-top: 4px; font-size: 13px; }
+  .pill.s-Completed { background: #DDF3E6; color: #0E6B3A; }
+  .pill.s-Void { background: #FDECEC; color: var(--red); }
+  .tx.s-Completed { border-left-color: #138A4B; }
+  .tx.s-Void { border-left-color: var(--red); }
+  .tx.s-Void .plate, .tx.s-Void .amt { text-decoration: line-through; text-decoration-color: rgba(211,47,47,.5); }
+  .tx .st { margin-top: 4px; }
+  .addrow { display: flex; gap: 10px; }
+  .addrow #btnAdd { flex: 1; }
+  .line .info { cursor: pointer; }
+  .line .info .mech::after { content: " · tap to edit"; color: var(--blue); opacity: .7; }
+  .line.editing { background: #FFF6CC; margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-radius: 10px; }
+  .line.editing .mech::after { content: " · editing above"; }
+  .modal { position: fixed; inset: 0; z-index: 40; background: rgba(14,26,69,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal .sheet { background: #fff; border-radius: 16px; padding: 18px; width: 100%; max-width: 520px; max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  .modal h2 { margin: 0 0 12px; font-family: var(--display); font-style: italic; font-weight: 800; text-transform: uppercase; font-size: 21px; color: var(--blue); }
+  .chg { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .chg .lbl { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .chg .old { color: var(--muted); text-decoration: line-through; }
+  .chg .arrow { color: var(--muted); margin: 0 6px; }
+  .chg .new { font-weight: 700; }
+  .chg.add .new { color: #0E6B3A; } .chg.del .new { color: var(--red); }
+  .mwarn { background: #FFF6CC; border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .mbtns { display: flex; gap: 10px; margin-top: 16px; }
+  .mbtns .btn { flex: 1; }
+  @media (max-width: 640px) {
+    nav { display: grid; grid-template-columns: repeat(4, 1fr); }
+    nav button { flex-direction: column; gap: 2px; height: 54px; font-size: 13px; padding: 0 2px; position: relative; letter-spacing: 0; }
+    nav svg { width: 18px; height: 18px; }
+    #openCount { position: absolute; top: 4px; right: 6px; }
+    #lStatus small { display: block; font-size: 11px; opacity: .8; }
+    .lperiod .dnav .btn { width: 44px; }
+  }
+
   /* ---------- laptop ---------- */
   @media (min-width: 1024px) {
     main { max-width: 1240px; padding: 22px 28px 48px; }
@@ -260,11 +299,16 @@
     .dcols .card { margin-bottom: 12px; }
 
     /* new / edit: details on the left, services + save on the right */
-    #vNew, #vEdit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 16px; align-items: start; }
-    #vNew > .title, #vEdit > .title { grid-column: 1 / -1; }
-    #vNew > .card, #vEdit > .card { grid-column: 1; }
+    #vNew { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 16px; align-items: start; }
+    #vNew > .title { grid-column: 1 / -1; }
+    #vNew > .card { grid-column: 1; }
     #slotNew { grid-column: 2; grid-row: 2 / span 3; position: sticky; top: 16px; }
-    #slotEdit { grid-column: 2; grid-row: 2 / span 1; position: sticky; top: 16px; }
+    .lperiod { display: flex; align-items: center; gap: 20px; }
+    .lperiod .dnav { flex: 1; }
+    .lperiod #lStatus { flex: 0 0 440px; margin-top: 0 !important; }
+    #lList { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+    #lList .tx { margin-bottom: 0; }
+    #lList .card.empty { grid-column: 1 / -1; }
     .adder { grid-template-columns: 1fr 130px 140px; }
 
     /* open list as a grid */
@@ -303,6 +347,9 @@
     <button id="tabOpen" onclick="show('open')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>Open
       <span class="pill hide" id="openCount" style="padding:1px 7px;font-style:normal;font-family:var(--body)"></span>
+    </button>
+    <button id="tabList" onclick="show('list')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Transactions
     </button>
   </nav>
 </header>
@@ -401,9 +448,9 @@
     </div>
   </section>
 
-  <!-- NEW -->
+  <!-- NEW / EDIT (one form for both) -->
   <section id="vNew" class="hide">
-    <div class="title">New transaction</div>
+    <div class="title" id="formTitle">New transaction</div>
 
     <div class="card">
       <h2><span class="num">1</span>Customer</h2>
@@ -411,7 +458,10 @@
         <label for="custSearch">Search name or phone</label>
         <input id="custSearch" list="custList" placeholder="e.g. Adji or 0813…" onchange="pickCustomer()" autocomplete="off">
       </div>
-      <label class="toggle"><input type="checkbox" id="custNew" onchange="toggleNewCust()"> New customer</label>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="custNew" onchange="toggleNewCust()"> New customer</label>
+        <label class="toggle hide" id="custEditWrap"><input type="checkbox" id="custEdit" onchange="toggleCustEdit()"> Edit customer details</label>
+      </div>
       <div id="custNewBox" class="grid hide" style="margin-top:12px">
         <div class="field"><label for="cName">Name</label><input id="cName" autocomplete="off"></div>
         <div class="field"><label for="cPhone">Phone</label><input id="cPhone" type="tel" inputmode="tel" placeholder="08…" autocomplete="off"></div>
@@ -424,7 +474,8 @@
         <label for="vehSel">Vehicle</label>
         <select id="vehSel" onchange="toggleNewVeh()"><option value="">Pick a customer first</option></select>
       </div>
-      <div id="vehNewBox" class="hide">
+      <label class="toggle hide" id="vehEditWrap"><input type="checkbox" id="vehEdit" onchange="toggleVehEdit()"> Edit vehicle details</label>
+      <div id="vehNewBox" class="hide" style="margin-top:12px">
         <div class="field"><label for="vPlate">License plate</label><input id="vPlate" placeholder="B 1234 ABC" autocapitalize="characters" autocomplete="off"></div>
         <div class="grid keep">
           <div class="field"><label for="vType">Vehicle type</label><select id="vType"></select></div>
@@ -441,6 +492,7 @@
       <div class="status-seg two" id="newStatus">
         <button type="button" data-v="Open" class="on">Open</button>
         <button type="button" data-v="Completed">Completed</button>
+        <button type="button" data-v="Void" class="hide" id="voidBtn">Void</button>
       </div>
     </div>
 
@@ -454,21 +506,30 @@
     <div id="openList"></div>
   </section>
 
-  <!-- EDIT -->
-  <section id="vEdit" class="hide">
-    <div class="title" id="editTitle"></div>
-    <div class="card">
-      <div class="edit-head" id="editHead"></div>
-      <div style="margin-top:14px">
-        <label>Status</label>
-        <div class="status-seg" id="edStatus">
-          <button type="button" data-v="Open">Open</button>
-          <button type="button" data-v="Completed">Completed</button>
-          <button type="button" data-v="Void">Void</button>
+  <!-- TRANSACTIONS BY DATE -->
+  <section id="vList" class="hide">
+    <div class="dash-head">
+      <div class="title">Transactions</div>
+      <button class="btn ghost sm" id="lRefresh" type="button" onclick="refreshList()">↻ Refresh</button>
+    </div>
+    <div class="card lperiod">
+      <div class="dnav" style="margin-top:0">
+        <button class="btn ghost" type="button" aria-label="Previous day" onclick="shiftList(-1)">‹</button>
+        <div class="ldate-wrap">
+          <input type="date" id="lDate" aria-label="Date" onchange="setListDate()">
+          <button type="button" class="linkbtn hide" id="lToday" onclick="listToday()">Back to today</button>
         </div>
+        <button class="btn ghost" type="button" aria-label="Next day" id="lNext" onclick="shiftList(1)">›</button>
+      </div>
+      <div class="status-seg four" id="lStatus" style="margin-top:12px">
+        <button type="button" data-v="all" class="on">All</button>
+        <button type="button" data-v="Open">Open</button>
+        <button type="button" data-v="Completed">Completed</button>
+        <button type="button" data-v="Void">Void</button>
       </div>
     </div>
-    <div id="slotEdit"></div>
+    <div class="dnote" id="lSummary"></div>
+    <div id="lList"></div>
   </section>
 
   <!-- SERVICES (shared by New and Edit) -->
@@ -479,7 +540,10 @@
         <input id="svcInput" list="svcList" placeholder="Type to search…" onchange="pickSvc()" autocomplete="off"></div>
       <div class="field"><label for="svcPrice">Price (Rp)</label><input id="svcPrice" type="number" inputmode="numeric" min="0" step="1000"></div>
       <div class="field"><label for="mechSel">Mechanic</label><select id="mechSel"></select></div>
-      <button class="btn yellow full add" type="button" onclick="addLine()">+ Add service</button>
+      <div class="add addrow">
+        <button class="btn ghost hide" type="button" id="btnCancelLine" onclick="cancelLineEdit()">Cancel</button>
+        <button class="btn yellow" type="button" id="btnAdd" onclick="addLine()">+ Add service</button>
+      </div>
     </div>
     <div class="lines" id="lines"></div>
     <div class="summary">
@@ -491,13 +555,23 @@
   <!-- save bar (sits at the end of the form) -->
   <div class="actionbar hide" id="actionbar">
     <div class="inner">
-      <button class="btn ghost hide" id="btnBack" type="button" aria-label="Back" onclick="show('open')">‹</button>
+      <button class="btn ghost hide" id="btnBack" type="button" aria-label="Back" onclick="show(editing ? editing.from : 'open')">‹</button>
       <div class="sum"><small id="barLabel">Total</small><b id="barTotal">Rp0</b></div>
       <button class="btn" id="btnSave" type="button" onclick="mode === 'edit' ? saveEdit() : saveNew()">Save</button>
     </div>
   </div>
 </main>
 
+<div id="modal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet">
+    <h2 id="mTitle">Confirm changes</h2>
+    <div id="mBody"></div>
+    <div class="mbtns">
+      <button class="btn ghost" type="button" id="mNo">Cancel</button>
+      <button class="btn" type="button" id="mYes">Save changes</button>
+    </div>
+  </div>
+</div>
 <datalist id="custList"></datalist>
 <datalist id="svcList"></datalist>
 <div id="msg" class="hide"></div>
@@ -518,7 +592,7 @@
   };
 
   /* ================= state ================= */
-  let D = null, DB = null, SHEET_IDS = {}, lines = [], mode = 'new', editing = null, stash = { lines: [], disc: 0 };
+  let D = null, DB = null, SHEET_IDS = {}, lines = [], mode = 'new', editing = null, stash = null;
   let token = null, tokenExp = 0, tokenClient = null, afterAuth = null;
   let SID = localStorage.getItem('sj_sheet_id') || '';
 
@@ -641,7 +715,8 @@
     DB = await readTabs(Object.values(T));
     const customers = DB[T.cust].rows.map(c => ({ id: c.ID, name: String(c.Name), phone: String(c.Phone) }));
     const vehicles = DB[T.veh].rows.map(v => ({ id: v.ID, customerId: v['Customer ID'], plate: String(v['License Plate']),
-      type: String(v['Vehicle Name']), machine: String(v['Machine Name']), color: String(v['Vehicle Color']) }));
+      type: String(v['Vehicle Name']), machine: String(v['Machine Name']), color: String(v['Vehicle Color']),
+      typeId: v['Vehicle Type ID'], machineId: v['Machine Type ID'] }));
     const services = DB[T.svc].rows;
     const open = DB[T.tx].rows.filter(t => !['Completed', 'Void'].includes(String(t.Status))).map(t => {
       const v = vehicles.find(x => same(x.id, t['Customer Vehicle ID'])) || {};
@@ -650,29 +725,36 @@
       return { id: t.ID, date: serialToISO(t['Transaction Date']), status: String(t.Status || 'Open'), plate: v.plate || '',
         vehicle: v.type || '', customer: c.name || '', count: svc.length, total: svc.reduce((a, s) => a + num(s.Price), 0) };
     }).sort((a, b) => Number(b.id) - Number(a.id));
+    const allMechanics = DB[T.mech].rows.map(m => ({ id: m.ID, name: String(m.Name), active: String(m.Status) === 'Active' }));
+    const allServiceTypes = DB[T.stype].rows.map(s => ({ id: s.ID, item: String(s.Item), price: num(s['Selling Price']), active: String(s.Status) === 'Active' }));
     return {
-      customers, vehicles, open,
+      customers, vehicles, open, allMechanics, allServiceTypes,
       vehicleTypes: DB[T.vtype].rows.map(r => ({ id: r.ID, name: String(r.Name) })),
       machineTypes: DB[T.mtype].rows.map(r => ({ id: r.ID, name: String(r.Name) })),
-      mechanics: DB[T.mech].rows.filter(m => String(m.Status) === 'Active').map(m => ({ id: m.ID, name: String(m.Name) })),
-      serviceTypes: DB[T.stype].rows.filter(s => String(s.Status) === 'Active').map(s => ({ id: s.ID, item: String(s.Item), price: num(s['Selling Price']) })),
+      mechanics: allMechanics.filter(m => m.active),
+      serviceTypes: allServiceTypes.filter(s => s.active),
     };
   }
 
+  /* fresh read of one transaction and its service lines */
   async function getTransaction(id) {
-    const d = await readTabs([T.tx, T.svc, T.veh]);
+    const d = await readTabs([T.tx, T.svc]);
     const t = d[T.tx].rows.find(x => same(x.ID, id));
     if (!t) throw new Error('Transaction #' + id + ' not found');
-    const v = d[T.veh].rows.find(x => same(x.ID, t['Customer Vehicle ID'])) || {};
     const services = d[T.svc].rows.filter(s => same(s['Transaction ID'], id)).map(s => {
-      const st = DB[T.stype].rows.find(x => same(x.ID, s['Service Type ID'])) || {};
-      const m = DB[T.mech].rows.find(x => same(x.ID, s['Mechanic ID'])) || {};
-      return { serviceId: s.ID, typeId: s['Service Type ID'], item: String(st.Item || '(unknown item)'),
-        mechanicId: s['Mechanic ID'], mechanic: String(m.Name || ''), price: num(s.Price) };
+      const st = D.allServiceTypes.find(x => same(x.id, s['Service Type ID'])) || {};
+      const m = D.allMechanics.find(x => same(x.id, s['Mechanic ID'])) || {};
+      return { serviceId: s.ID, typeId: s['Service Type ID'], item: st.item || '(unknown item)',
+        mechanicId: s['Mechanic ID'], mechanic: m.name || '', price: num(s.Price) };
     });
-    return { id: t.ID, date: serialToISO(t['Transaction Date']), status: String(t.Status || 'Open'), discount: num(t.Discount),
-      plate: String(v['License Plate'] || ''), customer: String(v['Customer Name'] || ''), vehicle: String(v['Vehicle Name'] || ''), services };
+    let disc = num(t.Discount); if (disc > 1) disc /= 100;
+    const ds = toSerial(t['Transaction Date']);
+    const st = String(t.Status);
+    return { id: t.ID, date: ds == null ? '' : sISO(ds), status: st === 'Completed' || st === 'Void' ? st : 'Open',
+      discount: disc, vehicleId: t['Customer Vehicle ID'], services };
   }
+
+  const cellW = (tab, row, h, v) => ({ range: `${q(tab.name)}!${tab.L(h)}${row}`, values: [[v]] });
 
   function serviceWrites(svcTab, txId, list, writes, fmts) {
     if (!list.length) return;
@@ -684,34 +766,35 @@
       fmts.push(fmtReq(svcTab, rows[i], 'Price', FMT.rp));
     });
   }
+  function newCustomerWrites(cust, info, writes, fmts) {
+    const id = cust.nextId(), r = cust.free(1)[0];
+    writes.push(rowWrite(cust, r, { 'ID': id, 'Name': txt(info.name), 'Phone': txt(info.phone), 'Created Date': isoToSerial(today()) }));
+    fmts.push(fmtReq(cust, r, 'Created Date', FMT.date));
+    return id;
+  }
+  function newVehicleWrites(veh, cust, tx, custId, nv, writes, fmts) {
+    const vehId = veh.nextId(), r = veh.free(1)[0];
+    const vC = veh.L('Customer ID'), vT = veh.L('Vehicle Type ID'), vM = veh.L('Machine Type ID'), vId = veh.L('ID');
+    const tD = tx.L('Transaction Date'), tV = tx.L('Customer Vehicle ID'), tS = tx.L('Status');
+    writes.push(rowWrite(veh, r, {
+      'ID': vehId, 'Customer ID': Number(custId),
+      'Customer Name': lookupF(vC + r, cust, 'Name'), 'Customer Phone': lookupF(vC + r, cust, 'Phone'),
+      'License Plate': txt(nv.plate.toUpperCase()),
+      'Vehicle Type ID': Number(nv.vehicleTypeId), 'Vehicle Name': lookupF(vT + r, DB[T.vtype], 'Name'),
+      'Machine Type ID': Number(nv.machineTypeId), 'Machine Name': lookupF(vM + r, DB[T.mtype], 'Name'),
+      'Vehicle Color': txt(nv.color),
+      'Last Service Date': `=LET(d, MAXIFS(${q(T.tx)}!${tD}:${tD}, ${q(T.tx)}!${tV}:${tV}, ${vId}${r}, ${q(T.tx)}!${tS}:${tS}, "Completed"), IF(d=0, "", d))`,
+    }));
+    fmts.push(fmtReq(veh, r, 'Last Service Date', FMT.date));
+    return vehId;
+  }
 
   async function saveTransaction(p) {
     const d = await readTabs([T.cust, T.veh, T.tx, T.svc]);   // fresh read right before writing
     const cust = d[T.cust], veh = d[T.veh], tx = d[T.tx], svc = d[T.svc];
     const writes = [], fmts = [];
-
-    let custId = p.customerId;
-    if (!custId) {
-      custId = cust.nextId(); const r = cust.free(1)[0];
-      writes.push(rowWrite(cust, r, { 'ID': custId, 'Name': txt(p.newCustomer.name), 'Phone': txt(p.newCustomer.phone), 'Created Date': isoToSerial(today()) }));
-      fmts.push(fmtReq(cust, r, 'Created Date', FMT.date));
-    }
-    let vehId = p.vehicleId;
-    if (!vehId) {
-      const nv = p.newVehicle; vehId = veh.nextId(); const r = veh.free(1)[0];
-      const vC = veh.L('Customer ID'), vT = veh.L('Vehicle Type ID'), vM = veh.L('Machine Type ID'), vId = veh.L('ID');
-      const tD = tx.L('Transaction Date'), tV = tx.L('Customer Vehicle ID'), tS = tx.L('Status');
-      writes.push(rowWrite(veh, r, {
-        'ID': vehId, 'Customer ID': Number(custId),
-        'Customer Name': lookupF(vC + r, cust, 'Name'), 'Customer Phone': lookupF(vC + r, cust, 'Phone'),
-        'License Plate': txt(nv.plate.toUpperCase()),
-        'Vehicle Type ID': Number(nv.vehicleTypeId), 'Vehicle Name': lookupF(vT + r, DB[T.vtype], 'Name'),
-        'Machine Type ID': Number(nv.machineTypeId), 'Machine Name': lookupF(vM + r, DB[T.mtype], 'Name'),
-        'Vehicle Color': txt(nv.color),
-        'Last Service Date': `=LET(d, MAXIFS(${q(T.tx)}!${tD}:${tD}, ${q(T.tx)}!${tV}:${tV}, ${vId}${r}, ${q(T.tx)}!${tS}:${tS}, "Completed"), IF(d=0, "", d))`,
-      }));
-      fmts.push(fmtReq(veh, r, 'Last Service Date', FMT.date));
-    }
+    const custId = p.customerId || newCustomerWrites(cust, p.newCustomer, writes, fmts);
+    const vehId = p.vehicleId || newVehicleWrites(veh, cust, tx, custId, p.newVehicle, writes, fmts);
     const txId = tx.nextId(), r = tx.free(1)[0];
     const sTx = svc.L('Transaction ID'), sP = svc.L('Price');
     writes.push(rowWrite(tx, r, {
@@ -730,23 +813,48 @@
     return txId;
   }
 
-  async function updateTransaction(id, u) {
-    const d = await readTabs([T.tx, T.svc]);
-    const tx = d[T.tx], svc = d[T.svc];
+  /* save every field of an existing transaction; only cells that changed on service lines are rewritten */
+  async function updateTransaction(id, p) {
+    const d = await readTabs([T.cust, T.veh, T.tx, T.svc]);
+    const cust = d[T.cust], veh = d[T.veh], tx = d[T.tx], svc = d[T.svc];
     const t = tx.rows.find(x => same(x.ID, id));
     if (!t) throw new Error('Transaction #' + id + ' not found');
-    const current = svc.rows.filter(s => same(s['Transaction ID'], id));
-    const toDelete = current.filter(s => u.remove.some(x => same(x, s.ID)));
-    if (u.status === 'Completed' && current.length - toDelete.length + u.add.length === 0)
-      throw new Error('A completed transaction needs at least one service.');
-
     const writes = [], reqs = [];
-    serviceWrites(svc, id, u.add, writes, reqs);
-    writes.push({ range: `${q(T.tx)}!${tx.L('Discount')}${t._row}`, values: [[u.discount]] });
-    writes.push({ range: `${q(T.tx)}!${tx.L('Status')}${t._row}`, values: [[u.status]] });
+
+    let custId = p.customerId;
+    if (!custId) custId = newCustomerWrites(cust, p.newCustomer, writes, reqs);
+    else if (p.custEdit) {
+      const c = cust.rows.find(x => same(x.ID, custId));
+      if (!c) throw new Error('Customer #' + custId + ' not found in the sheet');
+      writes.push(cellW(cust, c._row, 'Name', txt(p.custEdit.name)), cellW(cust, c._row, 'Phone', txt(p.custEdit.phone)));
+    }
+    let vehId = p.vehicleId;
+    if (!vehId) vehId = newVehicleWrites(veh, cust, tx, custId, p.newVehicle, writes, reqs);
+    else if (p.vehEdit) {
+      const v = veh.rows.find(x => same(x.ID, vehId));
+      if (!v) throw new Error('Vehicle #' + vehId + ' not found in the sheet');
+      writes.push(cellW(veh, v._row, 'License Plate', txt(p.vehEdit.plate.toUpperCase())),
+        cellW(veh, v._row, 'Vehicle Type ID', Number(p.vehEdit.vehicleTypeId)),
+        cellW(veh, v._row, 'Machine Type ID', Number(p.vehEdit.machineTypeId)),
+        cellW(veh, v._row, 'Vehicle Color', txt(p.vehEdit.color)));
+    }
+    writes.push(cellW(tx, t._row, 'Transaction Date', isoToSerial(p.date)), cellW(tx, t._row, 'Discount', p.discount),
+      cellW(tx, t._row, 'Status', p.status), cellW(tx, t._row, 'Customer Vehicle ID', Number(vehId)));
+    reqs.push(fmtReq(tx, t._row, 'Transaction Date', FMT.date));
+
+    const current = svc.rows.filter(s => same(s['Transaction ID'], id)), adds = [];
+    p.services.forEach(l => {
+      const row = l.serviceId && current.find(s => same(s.ID, l.serviceId));
+      if (!row) return adds.push(l);
+      if (!same(row['Service Type ID'], l.serviceTypeId)) writes.push(cellW(svc, row._row, 'Service Type ID', Number(l.serviceTypeId)));
+      if (!same(row['Mechanic ID'], l.mechanicId)) writes.push(cellW(svc, row._row, 'Mechanic ID', Number(l.mechanicId)));
+      if (num(row.Price) !== Number(l.price)) writes.push(cellW(svc, row._row, 'Price', Number(l.price) || 0));
+    });
+    const toDelete = current.filter(s => !p.services.some(l => same(l.serviceId, s.ID)));
+    serviceWrites(svc, id, adds, writes, reqs);
     await api('/values:batchUpdate', { valueInputOption: 'USER_ENTERED', data: writes });
 
-    // delete removed service rows bottom-up so row numbers stay valid
+    // formats first, then delete removed service rows bottom-up so row numbers stay valid
     toDelete.sort((a, b) => b._row - a._row).forEach(s => reqs.push({ deleteDimension: {
       range: { sheetId: SHEET_IDS[T.svc], dimension: 'ROWS', startIndex: s._row - 1, endIndex: s._row } } }));
     if (reqs.length) await api(':batchUpdate', { requests: reqs });
@@ -766,7 +874,7 @@
     return m ? m[1] : (/^[a-zA-Z0-9_-]{25,}$/.test(String(s).trim()) ? String(s).trim() : '');
   }
   function showSetup() {
-    ['vDash', 'vNew', 'vOpen', 'vEdit'].forEach(v => $(v).classList.add('hide'));
+    ['vDash', 'vNew', 'vOpen', 'vList'].forEach(v => $(v).classList.add('hide'));
     $('svcCard').classList.add('hide'); $('actionbar').classList.add('hide');
     $('loading').classList.add('hide'); $('nav').classList.add('hide'); $('acct').classList.add('hide');
     $('vSetup').classList.remove('hide');
@@ -794,7 +902,7 @@
   /* ================= UI ================= */
   function segValue(id) { const b = $(id).querySelector('button.on'); return b ? b.dataset.v : 'Open'; }
   function segSet(id, v) { $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
-  ['newStatus', 'edStatus'].forEach(id => $(id).addEventListener('click', e => { if (e.target.dataset.v) segSet(id, e.target.dataset.v); }));
+  $('newStatus').addEventListener('click', e => { const b = e.target.closest('button'); if (b) segSet('newStatus', b.dataset.v); });
 
   function toast(t, err) {
     const m = $('msg'); m.textContent = t; m.classList.toggle('err', !!err); m.classList.remove('hide');
@@ -811,36 +919,82 @@
     $('svcList').innerHTML = D.serviceTypes.map(s => `<option value="#${s.id} ${esc(s.item)} · ${rp(s.price)}">`).join('');
     $('vType').innerHTML = '<option value="">Choose…</option>' + D.vehicleTypes.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join('');
     $('mType').innerHTML = '<option value="">Choose…</option>' + D.machineTypes.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join('');
-    $('mechSel').innerHTML = D.mechanics.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+    mechOptions();
     $('openCount').textContent = D.open.length;
     $('openCount').classList.toggle('hide', !D.open.length);
     $('loading').classList.add('hide');
     renderOpen();
     if (mode === 'dash') renderDash();
+    if (mode === 'list') renderList();
   }
 
   function show(v) {
-    if (mode === 'new' && v !== 'new') stash = { lines, disc: $('disc').value };
-    if (v === 'new' && mode !== 'new') { lines = stash.lines; $('disc').value = stash.disc; }
+    if (mode === 'edit' && v !== 'edit' && editing && !editing.saved && isDirty()
+        && !confirm(`Discard your changes to transaction #${editing.id}?`)) return;
+    if (mode === 'new' && v !== 'new') stash = snapshotForm();
+    if (v !== 'edit') editing = null;
+    if (v === 'new' && mode !== 'new') { mode = 'new'; if (stash) restoreForm(stash); else resetNew(); }
     mode = v;
-    const form = v === 'new' || v === 'edit';
+    const form = v === 'new' || v === 'edit', from = editing && editing.from;
     $('vDash').classList.toggle('hide', v !== 'dash');
-    $('vNew').classList.toggle('hide', v !== 'new');
+    $('vNew').classList.toggle('hide', !form);
     $('vOpen').classList.toggle('hide', v !== 'open');
-    $('vEdit').classList.toggle('hide', v !== 'edit');
+    $('vList').classList.toggle('hide', v !== 'list');
     $('tabDash').classList.toggle('on', v === 'dash');
     $('tabNew').classList.toggle('on', v === 'new');
-    $('tabOpen').classList.toggle('on', v === 'open' || v === 'edit');
+    $('tabOpen').classList.toggle('on', v === 'open' || (v === 'edit' && from === 'open'));
+    $('tabList').classList.toggle('on', v === 'list' || (v === 'edit' && from === 'list'));
     $('svcCard').classList.toggle('hide', !form);
     $('actionbar').classList.toggle('hide', !form);
-    if (v === 'dash') renderDash();
     $('btnBack').classList.toggle('hide', v !== 'edit');
-    $('svcNum').textContent = v === 'edit' ? '1' : '4';
-    if (v === 'new') { $('slotNew').appendChild($('svcCard')); $('slotNew').appendChild($('actionbar')); }
-    if (v === 'edit') { $('slotEdit').appendChild($('svcCard')); $('slotEdit').appendChild($('actionbar')); }
+    $('formTitle').innerHTML = v === 'edit'
+      ? `Transaction #${esc(editing.id)} <span class="pill s-${editing.orig.status}" style="font-style:normal;font-family:var(--body)">${esc(editing.orig.status)}</span>`
+      : 'New transaction';
+    $('voidBtn').classList.toggle('hide', v !== 'edit');
+    $('newStatus').classList.toggle('two', v !== 'edit');
+    $('newStatus').classList.toggle('three', v === 'edit');
+    $('btnSave').textContent = v === 'edit' ? 'Save changes' : 'Save';
+    if (form) { $('slotNew').appendChild($('svcCard')); $('slotNew').appendChild($('actionbar')); }
+    if (D) cancelLineEdit();
+    syncBoxes();
     if (v === 'open') renderOpen();
+    if (v === 'list') renderList();
+    if (v === 'dash') renderDash();
     renderLines();
     window.scrollTo(0, 0);
+  }
+
+  /* ---------- form state (one form for New and Edit) ---------- */
+  const FORM_IDS = ['custSearch', 'cName', 'cPhone', 'vPlate', 'vType', 'mType', 'vColor', 'txDate', 'disc'];
+  function snapshotForm() {
+    const f = { lines: lines.map(l => ({ ...l })), status: segValue('newStatus'), vehHTML: $('vehSel').innerHTML, veh: $('vehSel').value,
+      custNew: $('custNew').checked, custEdit: $('custEdit').checked, vehEdit: $('vehEdit').checked };
+    FORM_IDS.forEach(id => f[id] = $(id).value);
+    return f;
+  }
+  function restoreForm(f) {
+    FORM_IDS.forEach(id => $(id).value = f[id]);
+    $('vehSel').innerHTML = f.vehHTML; $('vehSel').value = f.veh;
+    $('custNew').checked = f.custNew; $('custEdit').checked = f.custEdit; $('vehEdit').checked = f.vehEdit;
+    segSet('newStatus', f.status); lines = f.lines;
+    syncBoxes();
+  }
+  const custLabel = c => `${c.name} · ${c.phone} #${c.id}`;
+  const selCustomer = () => { const id = idFrom($('custSearch').value, /#(\d+)\s*$/); return D && id ? D.customers.find(c => same(c.id, id)) : null; };
+  const selVehicle = () => D ? D.vehicles.find(v => same(v.id, $('vehSel').value)) : null;
+  function clearVehFields() { $('vPlate').value = ''; $('vColor').value = ''; $('vType').value = ''; $('mType').value = ''; }
+
+  /* which boxes are visible follows from the checkboxes and selects */
+  function syncBoxes() {
+    const edit = mode === 'edit', isNew = $('custNew').checked, vv = $('vehSel').value, vNew = vv === 'new', vExisting = !!vv && !vNew;
+    if (isNew) $('custEdit').checked = false;
+    if (!vExisting) $('vehEdit').checked = false;
+    $('custPickBox').classList.toggle('hide', isNew);
+    $('vehPickBox').classList.toggle('hide', isNew);
+    $('custEditWrap').classList.toggle('hide', !edit || isNew || !selCustomer());
+    $('vehEditWrap').classList.toggle('hide', !edit || !vExisting);
+    $('custNewBox').classList.toggle('hide', !(isNew || $('custEdit').checked));
+    $('vehNewBox').classList.toggle('hide', !(vNew || $('vehEdit').checked));
   }
 
   function pickCustomer() {
@@ -850,43 +1004,94 @@
       vs.map(v => `<option value="${v.id}">${esc(v.plate)} · ${esc(v.type)} ${esc(v.machine)}${v.color ? ' · ' + esc(v.color) : ''}</option>`).join('') +
       (id ? '<option value="new">+ New vehicle</option>' : '');
     if (id && !vs.length) $('vehSel').value = 'new';
-    toggleNewVeh();
+    if ($('custEdit').checked) { $('cName').value = ''; $('cPhone').value = ''; }
+    if ($('vehEdit').checked) clearVehFields();
+    $('custEdit').checked = false; $('vehEdit').checked = false;
+    syncBoxes();
   }
   function toggleNewCust() {
-    const isNew = $('custNew').checked;
-    $('custNewBox').classList.toggle('hide', !isNew);
-    $('custPickBox').classList.toggle('hide', isNew);
-    $('vehPickBox').classList.toggle('hide', isNew);
-    if (isNew) { $('vehSel').innerHTML = '<option value="new">+ New vehicle</option>'; $('vehSel').value = 'new'; }
-    else pickCustomer();
-    toggleNewVeh();
+    if ($('custNew').checked) {
+      $('cName').value = ''; $('cPhone').value = '';
+      if ($('vehEdit').checked) clearVehFields();
+      $('vehSel').innerHTML = '<option value="new">+ New vehicle</option>'; $('vehSel').value = 'new';
+      syncBoxes();
+    } else pickCustomer();
   }
-  function toggleNewVeh() { $('vehNewBox').classList.toggle('hide', $('vehSel').value !== 'new'); }
+  function toggleNewVeh() {
+    if ($('vehEdit').checked) clearVehFields();
+    $('vehEdit').checked = false;
+    syncBoxes();
+  }
+  function toggleCustEdit() {
+    const c = selCustomer();
+    if ($('custEdit').checked && c) { $('cName').value = c.name; $('cPhone').value = c.phone; }
+    syncBoxes();
+  }
+  function toggleVehEdit() {
+    const v = selVehicle();
+    if ($('vehEdit').checked && v) { $('vPlate').value = v.plate; $('vType').value = String(v.typeId); $('mType').value = String(v.machineId); $('vColor').value = v.color; }
+    else clearVehFields();
+    syncBoxes();
+  }
 
+  /* ---------- service lines (tap a line to edit it in the adder) ---------- */
+  let lineIdx = null;
+  const findType = id => D.allServiceTypes.find(s => same(s.id, id));
+  const svcLabel = st => `#${st.id} ${st.item} · ${rp(st.price)}`;
+  function mechOptions(extraId) {
+    const keep = $('mechSel').value, list = D.mechanics.slice();
+    const ex = extraId != null && !list.some(m => same(m.id, extraId)) && D.allMechanics.find(m => same(m.id, extraId));
+    if (ex) list.push(ex);
+    $('mechSel').innerHTML = list.map(m => `<option value="${m.id}">${esc(m.name)}${m.active ? '' : ' (inactive)'}</option>`).join('');
+    if (list.some(m => same(m.id, keep))) $('mechSel').value = keep;
+  }
   function pickSvc() {
-    const st = D.serviceTypes.find(s => s.id === idFrom($('svcInput').value, /^#(\d+)/));
+    const st = findType(idFrom($('svcInput').value, /^#(\d+)/));
     if (st) $('svcPrice').value = st.price;
   }
   function addLine() {
-    const st = D.serviceTypes.find(s => s.id === idFrom($('svcInput').value, /^#(\d+)/));
+    const st = findType(idFrom($('svcInput').value, /^#(\d+)/));
     if (!st) return toast('Pick a service from the list.', true);
-    const mid = Number($('mechSel').value);
-    const mech = D.mechanics.find(m => m.id === mid);
+    const mech = D.allMechanics.find(m => same(m.id, $('mechSel').value));
     if (!mech) return toast('Pick a mechanic.', true);
-    lines.push({ typeId: st.id, item: st.item, mechanicId: mid, mechanic: mech.name, price: Number($('svcPrice').value) || 0 });
+    const l = { typeId: st.id, item: st.item, mechanicId: mech.id, mechanic: mech.name, price: Number($('svcPrice').value) || 0 };
+    if (lineIdx != null) {
+      lines[lineIdx] = { ...lines[lineIdx], ...l };
+      cancelLineEdit();
+      return toast('Updated: ' + st.item);
+    }
+    lines.push(l);
     $('svcInput').value = ''; $('svcPrice').value = '';
     renderLines();
     toast('Added: ' + st.item);
   }
+  function editLine(i) {
+    const l = lines[i], st = findType(l.typeId);
+    lineIdx = i;
+    $('svcInput').value = st ? svcLabel(st) : `#${l.typeId} ${l.item}`;
+    $('svcPrice').value = l.price;
+    mechOptions(l.mechanicId); $('mechSel').value = String(l.mechanicId);
+    $('btnAdd').textContent = '✓ Update line';
+    $('btnCancelLine').classList.remove('hide');
+    renderLines();
+    $('svcCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function cancelLineEdit() {
+    lineIdx = null;
+    $('svcInput').value = ''; $('svcPrice').value = '';
+    $('btnAdd').textContent = '+ Add service';
+    $('btnCancelLine').classList.add('hide');
+    mechOptions();
+    renderLines();
+  }
   function removeLine(i) {
-    const l = lines[i];
-    if (l.serviceId && editing) editing.removed.push(l.serviceId);
+    if (lineIdx === i) cancelLineEdit(); else if (lineIdx != null && lineIdx > i) lineIdx--;
     lines.splice(i, 1);
     renderLines();
   }
   function renderLines() {
     $('lines').innerHTML = lines.length
-      ? lines.map((l, i) => `<div class="line"><div class="info"><div class="item">${esc(l.item)}</div><div class="mech">${esc(l.mechanic)}</div></div>
+      ? lines.map((l, i) => `<div class="line${i === lineIdx ? ' editing' : ''}"><div class="info" onclick="editLine(${i})" title="Edit this line"><div class="item">${esc(l.item)}</div><div class="mech">${esc(l.mechanic)}</div></div>
           <div class="price">${rp(l.price)}</div><button class="x" type="button" aria-label="Remove" onclick="removeLine(${i})">×</button></div>`).join('')
       : '<div class="empty">No services added yet.</div>';
     const sub = lines.reduce((a, l) => a + l.price, 0);
@@ -898,29 +1103,35 @@
     $('barLabel').textContent = `Total · ${lines.length} service${lines.length === 1 ? '' : 's'}`;
   }
 
-  async function saveNew() {
+  /* read + validate the form into a payload (throws with a message for the admin) */
+  function collectForm() {
+    const fail = m => { throw new Error(m); };
+    if (lineIdx != null) fail('Finish editing the service line first: tap "Update line" or "Cancel".');
     const isNewCust = $('custNew').checked;
     const customerId = isNewCust ? null : idFrom($('custSearch').value, /#(\d+)\s*$/);
-    if (!isNewCust && !customerId) return toast('Pick a customer from the list, or tick "New customer".', true);
-    if (isNewCust && !$('cName').value.trim()) return toast('Enter the customer name.', true);
+    if (!isNewCust && !customerId) fail('Pick a customer from the list, or tick "New customer".');
+    const custInfo = isNewCust || $('custEdit').checked ? { name: $('cName').value.trim(), phone: $('cPhone').value.trim() } : null;
+    if (custInfo && !custInfo.name) fail('Enter the customer name.');
     const vehVal = $('vehSel').value;
-    if (!vehVal) return toast('Pick a vehicle.', true);
+    if (!vehVal) fail('Pick a vehicle.');
     const isNewVeh = vehVal === 'new';
-    if (isNewVeh && (!$('vPlate').value.trim() || !$('vType').value || !$('mType').value))
-      return toast('Fill in plate, vehicle type and machine.', true);
-    if (!$('txDate').value) return toast('Pick a date.', true);
+    const vehInfo = isNewVeh || $('vehEdit').checked
+      ? { plate: $('vPlate').value.trim(), vehicleTypeId: $('vType').value, machineTypeId: $('mType').value, color: $('vColor').value.trim() } : null;
+    if (vehInfo && (!vehInfo.plate || !vehInfo.vehicleTypeId || !vehInfo.machineTypeId)) fail('Fill in plate, vehicle type and machine.');
+    if (!$('txDate').value) fail('Pick a date.');
     const status = segValue('newStatus');
-    if (status === 'Completed' && !lines.length) return toast('Add at least one service before completing.', true);
-
-    const payload = {
-      customerId,
-      newCustomer: isNewCust ? { name: $('cName').value.trim(), phone: $('cPhone').value.trim() } : null,
-      vehicleId: isNewVeh ? null : Number(vehVal),
-      newVehicle: isNewVeh ? { plate: $('vPlate').value.trim(), vehicleTypeId: $('vType').value, machineTypeId: $('mType').value, color: $('vColor').value.trim() } : null,
+    if (status === 'Completed' && !lines.length) fail('Add at least one service before completing.');
+    return {
+      customerId, newCustomer: isNewCust ? custInfo : null, custEdit: isNewCust ? null : custInfo,
+      vehicleId: isNewVeh ? null : Number(vehVal), newVehicle: isNewVeh ? vehInfo : null, vehEdit: isNewVeh ? null : vehInfo,
       date: $('txDate').value, status,
-      discount: (Number($('disc').value) || 0) / 100,
-      services: lines.map(l => ({ serviceTypeId: l.typeId, mechanicId: l.mechanicId, price: l.price })),
+      discount: Math.min(100, Math.max(0, Number($('disc').value) || 0)) / 100,
+      services: lines.map(l => ({ serviceId: l.serviceId || null, serviceTypeId: l.typeId, mechanicId: l.mechanicId, price: l.price })),
     };
+  }
+
+  async function saveNew() {
+    let payload; try { payload = collectForm(); } catch (e) { return toast(e.message, true); }
     $('btnSave').disabled = true;
     try {
       const id = await call(saveTransaction, payload);
@@ -931,11 +1142,14 @@
     } catch (e) {} finally { $('btnSave').disabled = false; }
   }
   function resetNew() {
-    ['custSearch', 'cName', 'cPhone', 'vPlate', 'vColor'].forEach(id => $(id).value = '');
-    $('vType').value = ''; $('mType').value = '';
-    $('custNew').checked = false; toggleNewCust();
+    ['custSearch', 'cName', 'cPhone'].forEach(id => $(id).value = '');
+    clearVehFields();
+    $('custNew').checked = false; $('custEdit').checked = false; $('vehEdit').checked = false;
+    $('vehSel').innerHTML = '<option value="">Pick a customer first</option>';
     $('txDate').value = today(); segSet('newStatus', 'Open');
-    $('disc').value = 0; lines = []; renderLines();
+    $('disc').value = 0; lines = [];
+    if (D) cancelLineEdit(); else renderLines();
+    syncBoxes();
   }
 
   function renderOpen() {
@@ -943,43 +1157,161 @@
     const qy = $('openSearch').value.trim().toLowerCase().replace(/^#/, '');
     const list = D.open.filter(t => !qy || String(t.id) === qy || (t.plate + ' ' + t.customer).toLowerCase().includes(qy));
     $('openList').innerHTML = list.length
-      ? list.map(t => `<div class="tx" onclick="openTx(${t.id})">
+      ? list.map(t => `<div class="tx" onclick="openTx(${t.id}, 'open')">
           <div class="id">#${t.id}</div>
           <div class="meta"><div class="plate">${esc(t.plate) || '—'} <span style="color:var(--muted);font-weight:500">${esc(t.vehicle)}</span></div>
             <div class="who">${esc(t.customer)} · ${fmtDate(t.date)}</div></div>
           <div class="amt">${rp(t.total)}<small>${t.count} service${t.count === 1 ? '' : 's'}</small></div></div>`).join('')
       : `<div class="card empty">${D.open.length ? 'No match.' : 'No open transactions 🎉'}</div>`;
   }
-  async function openTx(id) {
+
+  /* ---------- edit an existing transaction ---------- */
+  async function openTx(id, from) {
     let t; try { t = await call(getTransaction, id); } catch (e) { return; }
-    if (mode === 'new') stash = { lines, disc: $('disc').value };
-    editing = { id: t.id, removed: [] };
-    lines = t.services.map(s => ({ ...s }));
-    $('editTitle').textContent = 'Transaction #' + t.id;
-    $('editHead').innerHTML = `<b style="font-size:18px">${esc(t.plate)}</b> <span class="pill">${esc(t.status)}</span>
-      <div class="who">${esc(t.customer)} · ${esc(t.vehicle)} · ${fmtDate(t.date)}</div>`;
-    segSet('edStatus', t.status === 'Completed' || t.status === 'Void' ? t.status : 'Open');
-    $('disc').value = Math.round(t.discount * 100);
+    let v = D.vehicles.find(x => same(x.id, t.vehicleId));
+    if (!v) { try { await load(); } catch (e) { return; } v = D.vehicles.find(x => same(x.id, t.vehicleId)); }
+    const c = v ? D.customers.find(x => same(x.id, v.customerId)) : null;
+    if (mode === 'new') stash = snapshotForm();
+    editing = { id: t.id, from: from || 'open', orig: t, origCust: c ? { ...c } : null, origVeh: v ? { ...v } : null };
     mode = 'edit';
+    $('custNew').checked = false; $('custEdit').checked = false; $('vehEdit').checked = false;
+    $('cName').value = ''; $('cPhone').value = ''; clearVehFields();
+    $('custSearch').value = c ? custLabel(c) : '';
+    pickCustomer();
+    if (v) $('vehSel').value = String(v.id);
+    $('txDate').value = t.date;
+    segSet('newStatus', t.status);
+    $('disc').value = Math.round(t.discount * 10000) / 100;
+    lines = t.services.map(s => ({ ...s }));
     show('edit');
   }
+
+  /* what changed compared with the transaction as it was opened: [{lbl, a (old), b (new), cls}] */
+  function diffList(p) {
+    const o = editing.orig, oc = editing.origCust, ov = editing.origVeh, out = [];
+    const add = (lbl, a, b, cls) => out.push({ lbl, a, b, cls });
+    const vLabel = v => v ? `${v.plate} · ${v.type} ${v.machine}`.trim() : '—';
+    const pct = d => Math.round(d * 10000) / 100 + '%';
+    const nameOf = (arr, id) => { const x = arr.find(y => same(y.id, id)); return x ? x.name : '—'; };
+
+    if (p.date !== o.date) add('Date', fmtDate(o.date), fmtDate(p.date));
+    if (p.status !== o.status) add('Status', o.status, p.status);
+    if (Math.abs(p.discount - o.discount) > 1e-9) add('Discount', pct(o.discount), pct(p.discount));
+
+    if (p.newCustomer) add('Customer', oc ? oc.name : '—', 'New: ' + p.newCustomer.name + (p.newCustomer.phone ? ' · ' + p.newCustomer.phone : ''));
+    else if (!oc || !same(p.customerId, oc.id)) add('Customer', oc ? oc.name : '—', nameOf(D.customers, p.customerId));
+    if (p.custEdit) {
+      const cur = D.customers.find(c => same(c.id, p.customerId)) || {};
+      if (p.custEdit.name !== cur.name) add('Customer name', cur.name, p.custEdit.name);
+      if (p.custEdit.phone !== cur.phone) add('Customer phone', cur.phone, p.custEdit.phone);
+    }
+    if (p.newVehicle) add('Vehicle', vLabel(ov), 'New: ' + p.newVehicle.plate.toUpperCase());
+    else if (!ov || !same(p.vehicleId, ov.id)) add('Vehicle', vLabel(ov), vLabel(D.vehicles.find(v => same(v.id, p.vehicleId))));
+    if (p.vehEdit) {
+      const cur = D.vehicles.find(v => same(v.id, p.vehicleId)) || {}, e = p.vehEdit;
+      if (e.plate.toUpperCase() !== cur.plate) add('License plate', cur.plate, e.plate.toUpperCase());
+      if (!same(e.vehicleTypeId, cur.typeId)) add('Vehicle type', nameOf(D.vehicleTypes, cur.typeId), nameOf(D.vehicleTypes, e.vehicleTypeId));
+      if (!same(e.machineTypeId, cur.machineId)) add('Machine', nameOf(D.machineTypes, cur.machineId), nameOf(D.machineTypes, e.machineTypeId));
+      if (e.color !== cur.color) add('Vehicle color', cur.color || '—', e.color || '—');
+    }
+
+    o.services.forEach(ol => {
+      const nl = lines.find(l => same(l.serviceId, ol.serviceId));
+      if (!nl) return add('Removed service', '', `${ol.item} · ${ol.mechanic} · ${rp(ol.price)}`, 'del');
+      const parts = [];
+      if (!same(nl.typeId, ol.typeId)) parts.push(`item ${ol.item} → ${nl.item}`);
+      if (!same(nl.mechanicId, ol.mechanicId)) parts.push(`mechanic ${ol.mechanic} → ${nl.mechanic}`);
+      if (Number(nl.price) !== Number(ol.price)) parts.push(`price ${rp(ol.price)} → ${rp(nl.price)}`);
+      if (parts.length) add('Changed service', '', `${ol.item}: ${parts.join(', ')}`);
+    });
+    lines.filter(l => !l.serviceId).forEach(l => add('Added service', '', `${l.item} · ${l.mechanic} · ${rp(l.price)}`, 'add'));
+
+    const tot = (ls, d) => ls.reduce((a, l) => a + Number(l.price || 0), 0) * (1 - d);
+    const t0 = tot(o.services, o.discount), t1 = tot(lines, p.discount);
+    if (out.length && Math.round(t0) !== Math.round(t1)) add('Total', rp(t0), rp(t1));
+    return out;
+  }
+  function isDirty() { try { return diffList(collectForm()).length > 0; } catch (e) { return true; } }
+
+  function confirmDialog(title, html, yes) {
+    return new Promise(res => {
+      $('mTitle').textContent = title; $('mBody').innerHTML = html; $('mYes').textContent = yes || 'Save changes';
+      $('modal').classList.remove('hide');
+      const key = e => { if (e.key === 'Escape') done(false); };
+      const done = v => { $('modal').classList.add('hide'); $('mYes').onclick = $('mNo').onclick = null; document.removeEventListener('keydown', key); res(v); };
+      $('mYes').onclick = () => done(true); $('mNo').onclick = () => done(false);
+      document.addEventListener('keydown', key);
+      $('mYes').focus();
+    });
+  }
+
   async function saveEdit() {
-    const status = segValue('edStatus');
-    if (status === 'Completed' && !lines.length) return toast('Add at least one service before completing.', true);
-    if (status === 'Void' && !confirm('Mark transaction #' + editing.id + ' as Void?')) return;
+    let p; try { p = collectForm(); } catch (e) { return toast(e.message, true); }
+    const changes = diffList(p);
+    if (!changes.length) return toast('No changes to save.');
+    const o = editing.orig;
+    /* closed transactions (and voiding) show old → new before saving */
+    if (o.status !== 'Open' || p.status === 'Void') {
+      const warn = o.status === 'Completed' ? 'This transaction is already Completed. Saving changes your sales figures.'
+        : o.status === 'Void' ? 'This transaction was Void.' : 'Void removes this transaction from sales.';
+      const html = `<div class="mwarn">${warn}</div>` + changes.map(c => `<div class="chg ${c.cls || ''}"><div class="lbl">${esc(c.lbl)}</div>` +
+        (c.a !== '' ? `<span class="old">${esc(c.a)}</span><span class="arrow">→</span>` : '') + `<span class="new">${esc(c.b)}</span></div>`).join('');
+      if (!(await confirmDialog('Confirm changes to #' + editing.id, html))) return;
+    }
     $('btnSave').disabled = true;
     try {
-      await call(updateTransaction, editing.id, {
-        status, discount: (Number($('disc').value) || 0) / 100,
-        add: lines.filter(l => !l.serviceId).map(l => ({ serviceTypeId: l.typeId, mechanicId: l.mechanicId, price: l.price })),
-        remove: editing.removed,
-      });
+      await call(updateTransaction, editing.id, p);
       toast('Transaction #' + editing.id + ' updated ✓');
-      editing = null;
+      editing.saved = true;
+      const back = editing.from;
       await load();
-      show('open');
+      show(back);
     } catch (e) {} finally { $('btnSave').disabled = false; }
   }
+
+  /* ---------- transactions by date ---------- */
+  const LS = { date: null, status: 'all' };
+  function renderList() {
+    if (!D || !DB) return;
+    const now = todayS();
+    if (LS.date == null) LS.date = now;
+    $('lDate').value = sISO(LS.date); $('lDate').max = sISO(now);
+    $('lNext').disabled = LS.date >= now;
+    $('lToday').classList.toggle('hide', LS.date === now);
+    const svcBy = {};
+    DB[T.svc].rows.forEach(s => (svcBy[s['Transaction ID']] = svcBy[s['Transaction ID']] || []).push(s));
+    const all = DB[T.tx].rows.filter(t => toSerial(t['Transaction Date']) === LS.date).map(t => {
+      const v = D.vehicles.find(x => same(x.id, t['Customer Vehicle ID'])) || {}, c = D.customers.find(x => same(x.id, v.customerId)) || {};
+      const ls = svcBy[t.ID] || []; let d = num(t.Discount); if (d > 1) d /= 100;
+      const st = String(t.Status), status = st === 'Completed' || st === 'Void' ? st : 'Open';
+      return { id: t.ID, status, plate: v.plate || '', vehicle: v.type || '', customer: c.name || '',
+        count: ls.length, total: ls.reduce((a, s) => a + num(s.Price), 0) * (1 - d) };
+    }).sort((a, b) => Number(b.id) - Number(a.id));
+    const count = st => st === 'all' ? all.length : all.filter(t => t.status === st).length;
+    $('lStatus').querySelectorAll('button').forEach(b => b.innerHTML = `${b.dataset.v === 'all' ? 'All' : b.dataset.v}<small> ${count(b.dataset.v)}</small>`);
+    const sales = all.filter(t => t.status === 'Completed').reduce((a, t) => a + t.total, 0);
+    $('lSummary').textContent = fmtD(LS.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+      (all.length ? ` · ${plural(all.length, 'transaction')} · completed sales ${rp(sales)} (after discount)` : '');
+    const list = LS.status === 'all' ? all : all.filter(t => t.status === LS.status);
+    $('lList').innerHTML = list.length
+      ? list.map(t => `<div class="tx s-${t.status}" onclick="openTx(${t.id}, 'list')">
+          <div class="id">#${t.id}</div>
+          <div class="meta"><div class="plate">${esc(t.plate) || '—'} <span style="color:var(--muted);font-weight:500">${esc(t.vehicle)}</span></div>
+            <div class="who">${esc(t.customer) || '—'}</div><div class="st"><span class="pill s-${t.status}">${t.status}</span></div></div>
+          <div class="amt">${rp(t.total)}<small>${plural(t.count, 'service')}</small></div></div>`).join('')
+      : `<div class="card empty">${all.length ? `No ${LS.status.toLowerCase()} transactions on this day.` : 'No transactions on this day.'}</div>`;
+  }
+  function shiftList(k) { LS.date = Math.min(todayS(), LS.date + k); renderList(); }
+  function setListDate() { const d = toSerial($('lDate').value); if (d != null) LS.date = Math.min(d, todayS()); renderList(); }
+  function listToday() { LS.date = todayS(); renderList(); }
+  async function refreshList() {
+    $('lRefresh').disabled = true;
+    try { await load(); toast('List updated'); } catch (e) {} finally { $('lRefresh').disabled = false; }
+  }
+  $('lStatus').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    LS.status = b.dataset.v; segSet('lStatus', LS.status); renderList();
+  });
 
   /* ================= dashboard =================
    * Sales = Completed transactions only, Price After Discount, by Transaction Date.
