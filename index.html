@@ -241,6 +241,39 @@
     .status-seg.four button { font-size: 14px; }
   }
 
+  /* ---------- laptop ---------- */
+  @media (min-width: 1024px) {
+    main { max-width: 1240px; padding: 22px 28px 48px; }
+    header { padding-left: 28px; padding-right: 28px; }
+
+    /* dashboard */
+    .dperiod { display: flex; align-items: center; gap: 20px; }
+    .dperiod .status-seg { flex: 0 0 380px; }
+    .dperiod .dnav { flex: 1; margin-top: 0; }
+    .dperiod #dRange { flex: 1; margin-top: 0 !important; }
+    .dperiod #dRange label { display: none; }
+    .kpis { grid-template-columns: 1.3fr repeat(3, 1fr); gap: 12px; }
+    .kpi.hero { grid-column: 1; grid-row: span 2; display: flex; flex-direction: column; justify-content: center; }
+    .kpi.hero .v { font-size: 44px; }
+    .kpi .v { font-size: 30px; }
+    .dcols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+    .dcols .card { margin-bottom: 12px; }
+
+    /* new / edit: details on the left, services + save on the right */
+    #vNew, #vEdit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 16px; align-items: start; }
+    #vNew > .title, #vEdit > .title { grid-column: 1 / -1; }
+    #vNew > .card, #vEdit > .card { grid-column: 1; }
+    #slotNew { grid-column: 2; grid-row: 2 / span 3; position: sticky; top: 16px; }
+    #slotEdit { grid-column: 2; grid-row: 2 / span 1; position: sticky; top: 16px; }
+    .adder { grid-template-columns: 1fr 130px 140px; }
+
+    /* open list as a grid */
+    #vOpen .search { max-width: 480px; }
+    #openList { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+    #openList .tx { margin-bottom: 0; }
+    #openList .card.empty { grid-column: 1 / -1; }
+  }
+
   /* setup + session */
   .setup { max-width: 460px; margin: 24px auto; }
   .setup p { color: var(--muted); font-size: 15px; margin: 0 0 14px; }
@@ -302,7 +335,7 @@
       <div class="title">Dashboard</div>
       <button class="btn ghost sm" id="dRefresh" type="button" onclick="refreshDash()">↻ Refresh</button>
     </div>
-    <div class="card">
+    <div class="card dperiod">
       <div class="status-seg four" id="dMode">
         <button type="button" data-v="day">Day</button>
         <button type="button" data-v="week">Week</button>
@@ -329,13 +362,16 @@
       <details class="tbl"><summary>Show as table</summary><div id="dTrendTbl"></div></details>
     </div>
 
+    <div class="dcols">
+    <div class="dcol">
     <div class="card">
       <h2>Top items
         <span class="mini-seg seg-r" id="dItemBy"><button type="button" data-v="rev" class="on">Revenue</button><button type="button" data-v="qty">Qty</button></span>
       </h2>
       <div id="dItems"></div>
     </div>
-
+    </div>
+    <div class="dcol">
     <div class="card">
       <h2>Mechanics</h2>
       <div id="dMech"></div>
@@ -345,15 +381,23 @@
       <h2>Customers</h2>
       <div id="dCust"></div>
     </div>
+    </div>
+    </div>
 
     <div class="title">Right now</div>
+    <div class="dcols">
+    <div class="dcol">
     <div class="card">
       <h2>Open work</h2>
       <div id="dOpen"></div>
     </div>
+    </div>
+    <div class="dcol">
     <div class="card">
       <h2>Due for routine service</h2>
       <div id="dDue"></div>
+    </div>
+    </div>
     </div>
   </section>
 
@@ -1083,7 +1127,7 @@
   }
 
   function trendChart(el, B) {
-    const W = Math.max(280, el.clientWidth), H = 220, L = 50, R = 6, TP = 14, BT = 26;
+    const W = Math.max(280, el.clientWidth), H = W > 800 ? 260 : 220, L = 50, R = 6, TP = 14, BT = 26;
     const n = B.list.length, max = niceMax(Math.max(0, ...B.list.map(b => b.sales)));
     const slot = (W - L - R) / n, bw = Math.max(3, Math.min(30, slot * 0.64)), base = H - BT;
     const y = v => TP + (base - TP) * (1 - v / max);
